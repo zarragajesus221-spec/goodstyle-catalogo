@@ -2273,7 +2273,7 @@
               <label>Fotos del Drop (Compresión Automática WebP · Máx. 1400px · Calidad 0.82)</label>
 
               <div class="compressor-dropzone">
-                <input type="file" id="uploadPhotoFiles" accept="image/*" multiple style="display: none;" />
+                <input type="file" id="uploadPhotoFiles" accept="image/*,.heic,.heif" multiple style="display: none;" />
                 <button type="button" id="triggerUploadBtn" class="btn-outline" style="padding: 0.55rem 1rem; font-size: 0.78rem;">
                   + Seleccionar y Optimizar Fotos
                 </button>
@@ -2390,6 +2390,7 @@
   <!-- =======================================================================
        FIREBASE SDK (COMPATIBLE CON HOSTING ESTÁTICO / SIN BUILD STEP)
        ======================================================================= -->
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
@@ -2404,12 +2405,12 @@
       FIRESTORE_COLLECTION: "goodstyle_catalog",
       FIRESTORE_DOC_ID: "store_state_v1",
       FIREBASE: {
-        apiKey: "AIzaSyDGp5fuVx2i2b5y_9KNsm2dTfqY1R72SM0",            // Ej: "AIzaSy..."
-        authDomain: "goodstyle-catalogo.firebaseapp.com",        // Ej: "tu-proyecto.firebaseapp.com"
-        projectId: "goodstyle-catalogo",         // Ej: "tu-proyecto"
-        storageBucket: "goodstyle-catalogo.firebasestorage.app",     // Ej: "tu-proyecto.appspot.com"
-        messagingSenderId: "988042191419", // Ej: "1234567890"
-        appId: "1:988042191419:web:cea37b12ba67fff5d3321e"              // Ej: "1:1234567890:web:abcdef"
+        apiKey: "",            // Ej: "AIzaSy..."
+        authDomain: "",        // Ej: "tu-proyecto.firebaseapp.com"
+        projectId: "",         // Ej: "tu-proyecto"
+        storageBucket: "",     // Ej: "tu-proyecto.appspot.com"
+        messagingSenderId: "", // Ej: "1234567890"
+        appId: ""              // Ej: "1:1234567890:web:abcdef"
       }
     };
 
@@ -2761,13 +2762,45 @@
       return Math.max(1, Math.round(bytes / 1024)) + " KB";
     }
 
-    function compressImageToWebP(file, maxWidth = 1400, quality = 0.82) {
+    async function prepareImageSource(file) {
+      const nameLower = (file && file.name ? file.name : "").toLowerCase();
+      const typeLower = (file && file.type ? file.type : "").toLowerCase();
+      const isHeic =
+        nameLower.endsWith(".heic") ||
+        nameLower.endsWith(".heif") ||
+        typeLower.includes("heic") ||
+        typeLower.includes("heif");
+
+      if (!isHeic) {
+        return file;
+      }
+
+      if (typeof heic2any !== "function") {
+        throw new Error("No se cargó el conversor HEIC. Revisa tu conexión a internet.");
+      }
+
+      const converted = await heic2any({
+        blob: file,
+        toType: "image/jpeg",
+        quality: 0.9
+      });
+
+      const blob = Array.isArray(converted) ? converted[0] : converted;
+      if (!blob) {
+        throw new Error("No se pudo convertir el archivo HEIC.");
+      }
+      return blob;
+    }
+
+    async function compressImageToWebP(file, maxWidth = 1400, quality = 0.82) {
+      const sourceBlob = await prepareImageSource(file);
+
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
         reader.onload = (event) => {
           const img = new Image();
-          img.onerror = () => reject(new Error("Archivo de imagen inválido."));
+          img.onerror = () => reject(new Error("Archivo de imagen inválido o no soportado por el navegador."));
           img.onload = () => {
             let targetWidth = img.naturalWidth || img.width;
             let targetHeight = img.naturalHeight || img.height;
