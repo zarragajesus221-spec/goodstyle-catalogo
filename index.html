@@ -2390,36 +2390,165 @@
   <!-- =======================================================================
        FIREBASE SDK (COMPATIBLE CON HOSTING ESTÁTICO / SIN BUILD STEP)
        ======================================================================= -->
-  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <script>
     /* =========================================================================
-       1. CONFIGURACIÓN DE CREDENCIALES Y ENTORNO
-       Pega aquí tus credenciales de Firebase Firestore para sincronizar en la nube
-       entre tu dispositivo y los teléfonos de tus clientes al abrir el link.
+       GOOD STYLE · LÓGICA DE APLICACIÓN (REFACTOR ANTI-FALLAS v2)
+       - Persistencia: 1 documento por drop + 1 documento de configuración.
+       - "Guardado" solo se muestra cuando el servidor de Firestore confirma.
+       - Arranque determinista: caché local → Firebase → esquema/migración → listeners.
+       - Logs en consola con prefijo [GoodStyle][área] para diagnóstico.
        ========================================================================= */
+    "use strict";
+
+    /* 1. CONFIGURACIÓN ======================================================= */
     const APP_CONFIG = {
       ADMIN_ACCESS_PIN: "GOODSTYLE2026", // Cambia esta clave por tu contraseña privada
       FIRESTORE_COLLECTION: "goodstyle_catalog",
-      FIRESTORE_DOC_ID: "store_state_v1",
+      FIRESTORE_DOC_ID: "store_state_v1",       // Documento legado v1 (solo se lee para migrar)
+      SETTINGS_DOC_ID: "store_settings_v2",     // Configuración general (WhatsApp, textos, redes)
       FIREBASE: {
-        apiKey: "AIzaSyDGp5fuVx2i2b5y_9KNsm2dTfqY1R72SM0",            // Ej: "AIzaSy..."
-        authDomain: "goodstyle-catalogo.firebaseapp.com",        // Ej: "tu-proyecto.firebaseapp.com"
-        projectId: "goodstyle-catalogo",         // Ej: "tu-proyecto"
-        storageBucket: "goodstyle-catalogo.firebasestorage.app",     // Ej: "tu-proyecto.appspot.com"
-        messagingSenderId: "988042191419", // Ej: "1234567890"
-        appId: "1:988042191419:web:cea37b12ba67fff5d3321e"              // Ej: "1:1234567890:web:abcdef"
+        apiKey: "AIzaSyDGp5fuVx2i2b5y_9KNsm2dTfqY1R72SM0",
+        authDomain: "goodstyle-catalogo.firebaseapp.com",
+        projectId: "goodstyle-catalogo",
+        storageBucket: "goodstyle-catalogo.firebasestorage.app",
+        messagingSenderId: "988042191419",
+        appId: "1:988042191419:web:cea37b12ba67fff5d3321e"
       }
     };
 
-    const LOCAL_CACHE_KEY = "goodstyle_cloud_cache_v3";
+    const LOCAL_CACHE_KEY = "goodstyle_cloud_cache_v4";
+    const LEGACY_CACHE_KEYS = ["goodstyle_cloud_cache_v3"];
     const ADMIN_SESSION_KEY = "goodstyle_admin_auth_v1";
+    const HEIC_LIB_URL = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
 
-    /* =========================================================================
-       2. ESTADO INICIAL DE LA TIENDA (CON ESTADOS: published | draft | sold_out)
-       ========================================================================= */
+    const LIMITS = {
+      DOC_SAFE_BYTES: 1000000,       // Firestore: máx. 1 048 576 bytes por documento
+      MAX_PHOTOS: 6,                 // fotos con imagen por drop
+      MAX_PHOTO_CHARS: 140000,       // ~137 KB por foto en Base64 → 6 fotos < 850 KB
+      MAX_INPUT_BYTES: 40 * 1024 * 1024,
+      IMG_MAX_DIM: 1400,
+      IMG_QUALITY: 0.82,
+      DECODE_TIMEOUT: 25000,
+      HEIC_TIMEOUT: 90000,
+      WRITE_TIMEOUT: 25000,
+      READ_TIMEOUT: 15000,
+      BATCH_OPS: 400
+    };
+    const VALID_STATUSES = ["published", "draft", "sold_out"];
+    const STATUS_LABELS = { published: "Published", draft: "Draft", sold_out: "Sold Out" };
+    const DEFAULT_CATEGORY = "bermudas";
+
+    /* 2. LOGS Y UTILIDADES BASE ============================================== */
+    const log = {
+      out(level, area, msg, data) {
+        const fn = console[level] || console.log;
+        const tag = `[GoodStyle][${area}]`;
+        if (data === undefined) fn.call(console, tag, msg);
+        else fn.call(console, tag, msg, data);
+      },
+      info(a, m, d) { this.out("info", a, m, d); },
+      warn(a, m, d) { this.out("warn", a, m, d); },
+      error(a, m, d) { this.out("error", a, m, d); }
+    };
+
+    function errMsg(err) {
+      if (!err) return "error desconocido";
+      if (typeof err === "string") return err;
+      return err.message || err.code || String(err);
+    }
+
+    function withTimeout(promise, ms, label) {
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const e = new Error(`${label}: sin respuesta en ${Math.round(ms / 1000)} s`);
+          e.code = "timeout";
+          reject(e);
+        }, ms);
+      });
+      return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+    }
+
+    function describeFirestoreError(err) {
+      const code = String((err && err.code) || "").replace(/^firestore\//, "");
+      const raw = errMsg(err);
+      if (code === "timeout") {
+        return "El servidor no confirmó la operación a tiempo (¿sin conexión?). NO se marcó como guardado; si vuelve la conexión se sincronizará sola, revisa el listado";
+      }
+      const map = {
+        "permission-denied": "Permiso denegado por las reglas de seguridad de Firestore",
+        "unauthenticated": "Firestore exige autenticación para esta operación",
+        "unavailable": "Sin conexión con Firestore (red caída o bloqueada)",
+        "deadline-exceeded": "Firestore tardó demasiado en responder",
+        "resource-exhausted": "Cuota de Firestore agotada o documento demasiado grande",
+        "invalid-argument": /maximum|exceed|too large/i.test(raw) ? "El documento supera el límite de 1 MiB de Firestore" : `Datos inválidos para Firestore (${raw})`,
+        "not-found": "El documento ya no existe en la nube",
+        "failed-precondition": `Firestore rechazó la operación (${raw})`,
+        "doc-too-large": raw
+      };
+      const base = map[code] || raw;
+      return code && code !== "doc-too-large" ? `${base} [${code}]` : base;
+    }
+
+    function toFsError(err) {
+      const e = new Error(describeFirestoreError(err));
+      e.code = err && err.code;
+      return e;
+    }
+
+    function byteLength(str) {
+      try { return new TextEncoder().encode(str).length; }
+      catch (e) { return unescape(encodeURIComponent(str)).length; }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "0 KB";
+      if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+      return Math.max(1, Math.round(bytes / 1024)) + " KB";
+    }
+
+    const memoryStore = {};
+    function storageGet(kind, key) {
+      try { return window[kind].getItem(key); }
+      catch (e) { return memoryStore[kind + key] !== undefined ? memoryStore[kind + key] : null; }
+    }
+    function storageSet(kind, key, val) {
+      try { window[kind].setItem(key, val); return true; }
+      catch (e) {
+        if (kind === "sessionStorage") { memoryStore[kind + key] = val; return true; }
+        log.warn("storage", `${kind}.setItem rechazado (${key})`, errMsg(e));
+        return false;
+      }
+    }
+    function storageRemove(kind, key) {
+      try { window[kind].removeItem(key); } catch (e) {}
+      delete memoryStore[kind + key];
+    }
+
+    const $ = (id) => document.getElementById(id);
+    function on(id, evt, fn, opts) {
+      const el = typeof id === "string" ? $(id) : id;
+      if (!el) { log.warn("ui", `Elemento #${id} no encontrado; evento "${evt}" sin enlazar`); return; }
+      el.addEventListener(evt, fn, opts);
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    const fold = (s) => String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const clip = (v, max) => (typeof v === "string" ? v : v == null ? "" : String(v)).trim().slice(0, max);
+    const digitsOnly = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+
+    /* 3. ESTADO INICIAL, CATEGORÍAS Y NORMALIZACIÓN ========================== */
     const DEFAULT_STATE = {
       settings: {
         whatsappNumber: "584120000000",
@@ -2600,334 +2729,6 @@
       ]
     };
 
-    function cloneDefaultState() {
-      return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    function normalizeProduct(raw) {
-      const photos = Array.isArray(raw.photos) && raw.photos.length
-        ? raw.photos.map((ph, idx) =>
-            typeof ph === "string"
-              ? { url: ph, label: `Foto ${idx + 1}` }
-              : { url: ph.url || "", label: ph.label || `Foto ${idx + 1}` }
-          )
-        : [{ url: "", label: "Vista Principal" }];
-
-      const validStatuses = ["published", "draft", "sold_out"];
-      const status = validStatuses.includes(raw.status) ? raw.status : "published";
-
-      return {
-        id: raw.id || "GS-000",
-        status,
-        name: raw.name || "Prenda",
-        brand: raw.brand || "Good Style",
-        category: raw.category || "camisetas",
-        featured: Boolean(raw.featured),
-        price: raw.price || "$0",
-        badge: raw.badge || "En stock",
-        scarce: Boolean(raw.scarce),
-        sizes: Array.isArray(raw.sizes) && raw.sizes.length ? raw.sizes : ["Única"],
-        photos
-      };
-    }
-
-    function normalizeStoreState(raw) {
-      const base = cloneDefaultState();
-      if (!raw || typeof raw !== "object") return base;
-      return {
-        settings: { ...base.settings, ...(raw.settings || {}) },
-        products: Array.isArray(raw.products)
-          ? raw.products.map(normalizeProduct)
-          : base.products
-      };
-    }
-
-    /* =========================================================================
-       3. CAPA DE PERSISTENCIA EN LA NUBE (FIREBASE FIRESTORE + RESPALDO LOCAL)
-       ========================================================================= */
-    let db = null;
-    let isCloudConnected = false;
-
-    function isFirebaseConfigured() {
-      const cfg = APP_CONFIG.FIREBASE;
-      return Boolean(cfg && cfg.apiKey && cfg.projectId && cfg.appId);
-    }
-
-    function initCloudBackend() {
-      if (!isFirebaseConfigured() || typeof firebase === "undefined") {
-        updateCloudStatusUI(false, "Modo Local (Configura Firebase en APP_CONFIG)");
-        return;
-      }
-
-      try {
-        if (!firebase.apps.length) {
-          firebase.initializeApp(APP_CONFIG.FIREBASE);
-        }
-        db = firebase.firestore();
-        isCloudConnected = true;
-        updateCloudStatusUI(true, "Sincronizado en Nube (Firestore)");
-
-        db.collection(APP_CONFIG.FIRESTORE_COLLECTION)
-          .doc(APP_CONFIG.FIRESTORE_DOC_ID)
-          .onSnapshot(
-            (docSnap) => {
-              if (docSnap.exists) {
-                storeState = normalizeStoreState(docSnap.data());
-                localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(storeState));
-                refreshAllViews();
-              }
-            },
-            (err) => {
-              console.warn("Error en listener de Firestore:", err);
-              updateCloudStatusUI(false, "Sin conexión nube · Usando caché local");
-            }
-          );
-      } catch (err) {
-        console.warn("Error inicializando Firebase:", err);
-        updateCloudStatusUI(false, "Error de configuración Firebase");
-      }
-    }
-
-    function updateCloudStatusUI(connected, label) {
-      const dot = document.getElementById("cloudStatusDot");
-      const text = document.getElementById("cloudStatusText");
-      if (!dot || !text) return;
-      dot.classList.toggle("cloud-ok", connected);
-      text.textContent = label;
-    }
-
-    async function loadInitialStoreState() {
-      if (isCloudConnected && db) {
-        try {
-          const docRef = db.collection(APP_CONFIG.FIRESTORE_COLLECTION).doc(APP_CONFIG.FIRESTORE_DOC_ID);
-          const snap = await docRef.get();
-          if (snap.exists) {
-            const cloudData = normalizeStoreState(snap.data());
-            localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(cloudData));
-            return cloudData;
-          } else {
-            const seed = cloneDefaultState();
-            await docRef.set(seed);
-            localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(seed));
-            return seed;
-          }
-        } catch (err) {
-          console.warn("No se pudo leer Firestore al iniciar, usando respaldo local:", err);
-        }
-      }
-
-      try {
-        const cached = localStorage.getItem(LOCAL_CACHE_KEY);
-        if (cached) {
-          return normalizeStoreState(JSON.parse(cached));
-        }
-      } catch (e) {}
-
-      return cloneDefaultState();
-    }
-
-    async function persistStoreState() {
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(storeState));
-
-      if (isCloudConnected && db) {
-        try {
-          await db
-            .collection(APP_CONFIG.FIRESTORE_COLLECTION)
-            .doc(APP_CONFIG.FIRESTORE_DOC_ID)
-            .set({
-              ...storeState,
-              updatedAt: new Date().toISOString()
-            });
-          showToast("✓ Guardado y sincronizado en la nube");
-          return true;
-        } catch (err) {
-          console.error("Error guardando en Firestore:", err);
-          showToast("⚠ Guardado local (revisa reglas/credenciales de Firebase)");
-          return false;
-        }
-      } else {
-        showToast("✓ Guardado en este navegador (Conecta Firebase para nube)");
-        return true;
-      }
-    }
-
-    /* =========================================================================
-       4. COMPRESOR AUTOMÁTICO DE IMÁGENES EN EL FRONTEND (CANVAS -> WEBP)
-       ========================================================================= */
-    function formatBytes(bytes) {
-      if (!bytes || bytes <= 0) return "0 KB";
-      if (bytes >= 1024 * 1024) {
-        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-      }
-      return Math.max(1, Math.round(bytes / 1024)) + " KB";
-    }
-
-    async function prepareImageSource(file) {
-      const nameLower = (file && file.name ? file.name : "").toLowerCase();
-      const typeLower = (file && file.type ? file.type : "").toLowerCase();
-      const isHeic =
-        nameLower.endsWith(".heic") ||
-        nameLower.endsWith(".heif") ||
-        typeLower.includes("heic") ||
-        typeLower.includes("heif");
-
-      if (!isHeic) {
-        return file;
-      }
-
-      if (typeof heic2any !== "function") {
-        throw new Error("No se cargó el conversor HEIC. Revisa tu conexión a internet.");
-      }
-
-      const converted = await heic2any({
-        blob: file,
-        toType: "image/jpeg",
-        quality: 0.9
-      });
-
-      const blob = Array.isArray(converted) ? converted[0] : converted;
-      if (!blob) {
-        throw new Error("No se pudo convertir el archivo HEIC.");
-      }
-      return blob;
-    }
-
-    async function compressImageToWebP(file, maxWidth = 1400, quality = 0.82) {
-      const sourceBlob = await prepareImageSource(file);
-
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
-        reader.onload = (event) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("Archivo de imagen inválido o no soportado por el navegador."));
-          img.onload = () => {
-            let targetWidth = img.naturalWidth || img.width;
-            let targetHeight = img.naturalHeight || img.height;
-
-            if (targetWidth > maxWidth) {
-              const ratio = maxWidth / targetWidth;
-              targetWidth = maxWidth;
-              targetHeight = Math.round(targetHeight * ratio);
-            }
-
-            const canvas = document.createElement("canvas");
-            canvas.width = targetWidth;
-            canvas.height = targetHeight;
-
-            const ctx = canvas.getContext("2d");
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-
-            let compressedDataUrl = canvas.toDataURL("image/webp", quality);
-            let outputFormat = "WebP";
-
-            if (!compressedDataUrl.startsWith("data:image/webp")) {
-              compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
-              outputFormat = "JPEG";
-            }
-
-            const base64Length = compressedDataUrl.split(",")[1]?.length || 0;
-            const compressedBytes = Math.round((base64Length * 3) / 4);
-
-            resolve({
-              dataUrl: compressedDataUrl,
-              originalBytes: file.size,
-              compressedBytes,
-              width: targetWidth,
-              height: targetHeight,
-              format: outputFormat
-            });
-          };
-          img.src = event.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    /* =========================================================================
-       5. ENRUTADOR ENTRE VISTA PÚBLICA (/) Y PANEL ADMIN (/admin o #admin)
-       ========================================================================= */
-    function isAdminRoute() {
-      const path = window.location.pathname.toLowerCase();
-      const hash = window.location.hash.toLowerCase();
-      return path === "/admin" || path.endsWith("/admin") || hash === "#admin" || hash.startsWith("#admin/");
-    }
-
-    function navigateToPublic() {
-      if (window.location.pathname.endsWith("/admin")) {
-        window.history.pushState({}, "", "/");
-      } else {
-        window.location.hash = "#catalogo";
-      }
-      syncRouteViews();
-    }
-
-    function syncRouteViews() {
-      const adminMode = isAdminRoute();
-      const publicApp = document.getElementById("publicApp");
-      const adminApp = document.getElementById("adminApp");
-      const loginGate = document.getElementById("adminLoginGate");
-      const workspace = document.getElementById("adminWorkspace");
-
-      if (adminMode) {
-        publicApp.classList.add("hidden");
-        adminApp.classList.add("active");
-        const isAuthed = sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
-        loginGate.style.display = isAuthed ? "none" : "block";
-        workspace.style.display = isAuthed ? "block" : "none";
-        if (isAuthed) {
-          renderAdminStockList();
-          populateSettingsForm();
-        }
-      } else {
-        adminApp.classList.remove("active");
-        publicApp.classList.remove("hidden");
-      }
-    }
-
-    window.addEventListener("hashchange", syncRouteViews);
-    window.addEventListener("popstate", syncRouteViews);
-
-    /* =========================================================================
-       6. UTILIDADES VISUALES Y RENDERIZADO DEL CATÁLOGO PÚBLICO
-       ========================================================================= */
-    let storeState = cloneDefaultState();
-    let currentCategory = "all";
-    let modalGalleryState = {
-      product: null,
-      photoIndex: 0,
-      selectedSize: ""
-    };
-
-    const grid = document.getElementById("productGrid");
-    const tabs = document.querySelectorAll("#categoryTabs .tab-btn");
-    const brandFilter = document.getElementById("brandFilter");
-    const searchInput = document.getElementById("searchInput");
-    const modal = document.getElementById("productModal");
-    const modalBody = document.getElementById("modalBody");
-    const modalClose = document.getElementById("modalClose");
-    const scrollProgress = document.getElementById("scrollProgress");
-    const toastBanner = document.getElementById("toastBanner");
-
-    function showToast(msg) {
-      toastBanner.textContent = msg;
-      toastBanner.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => {
-        toastBanner.classList.remove("show");
-      }, 3400);
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
     const CATEGORY_LABELS = {
       "bermudas": "Bermudas",
       "gorras-g5": "Gorras G5",
@@ -2969,60 +2770,722 @@
       return icons[cat] || teeIcon;
     }
 
-    function applyStoreTexts() {
-      const s = storeState.settings;
-      document.getElementById("displayShippingTitle").textContent = s.shippingTitle;
-      document.getElementById("displayShippingDesc").textContent = s.shippingDesc;
-      document.getElementById("displayWholesaleTitle").textContent = s.wholesaleTitle;
-      document.getElementById("displayWholesaleDesc").textContent = s.wholesaleDesc;
-      document.getElementById("displayHeroQuote").textContent = `“${s.mainQuote}”`;
-      document.getElementById("displayManifestoQuote").textContent = `“${s.mainQuote}”`;
-      document.getElementById("displayManifestoSub").textContent = s.manifestoSub;
-      document.getElementById("displayFooterBio").textContent = `${s.mainQuote} Catálogo digital con stock real.`;
-      document.getElementById("displayLocation").innerHTML = `${escapeHtml(s.locLine1)}<br>${escapeHtml(s.locLine2)}`;
-
-      const cleanTk = s.tiktok.replace(/^@/, "");
-      const cleanIg = s.instagram.replace(/^@/, "");
-      document.getElementById("displayTiktokHandle").textContent = s.tiktok.startsWith("@") ? s.tiktok : `@${s.tiktok}`;
-      document.getElementById("displayTiktokLink").href = `https://www.tiktok.com/@${cleanTk}`;
-      document.getElementById("displayIgHandle").textContent = s.instagram.startsWith("@") ? s.instagram : `@${s.instagram}`;
-      document.getElementById("displayIgLink").href = `https://www.instagram.com/${cleanIg}`;
+    function cloneDefaultState() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
-    function getPublicVisibleProducts() {
-      return storeState.products.filter(
-        item => item.status === "published" || item.status === "sold_out"
-      );
+    function normalizePhoto(ph, idx) {
+      const fallback = `Foto ${idx + 1}`;
+      if (typeof ph === "string") return { url: ph.trim(), label: fallback };
+      if (!ph || typeof ph !== "object") return null;
+      return { url: typeof ph.url === "string" ? ph.url.trim() : "", label: clip(ph.label, 60) || fallback };
     }
 
-    function updateBrandDropdown() {
-      const prev = brandFilter.value;
-      const visibleProducts = getPublicVisibleProducts();
-      const uniqueBrands = [...new Set(visibleProducts.map(p => p.brand).filter(Boolean))].sort();
-      brandFilter.innerHTML =
-        `<option value="all">Todas las marcas</option>` +
-        uniqueBrands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
-      if (uniqueBrands.includes(prev)) {
-        brandFilter.value = prev;
+    function normalizeProduct(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const id = clip(raw.id, 40);
+      if (!id) return null;
+      const photos = (Array.isArray(raw.photos) ? raw.photos : []).map(normalizePhoto).filter(Boolean);
+      const rawSizes = Array.isArray(raw.sizes) ? raw.sizes : typeof raw.sizes === "string" ? raw.sizes.split(",") : [];
+      const sizes = rawSizes.map((s) => clip(s, 24)).filter(Boolean).slice(0, 30);
+      const createdAt = Number(raw.createdAt);
+      return {
+        id,
+        status: VALID_STATUSES.includes(raw.status) ? raw.status : "published",
+        name: clip(raw.name, 140) || "Prenda",
+        brand: clip(raw.brand, 60) || "Good Style",
+        category: clip(raw.category, 60) || DEFAULT_CATEGORY,
+        featured: Boolean(raw.featured),
+        price: clip(raw.price, 30) || "$0",
+        badge: clip(raw.badge, 40) || "En stock",
+        scarce: Boolean(raw.scarce),
+        sizes: sizes.length ? sizes : ["Única"],
+        photos: photos.length ? photos : [{ url: "", label: "Vista Principal" }],
+        createdAt: Number.isFinite(createdAt) ? createdAt : 0,
+        updatedAt: clip(raw.updatedAt, 40)
+      };
+    }
+
+    function normalizeSettings(raw) {
+      const base = DEFAULT_STATE.settings;
+      const src = raw && typeof raw === "object" ? raw : {};
+      const out = {};
+      Object.keys(base).forEach((k) => {
+        out[k] = typeof src[k] === "string" ? src[k].trim().slice(0, 600) : base[k];
+      });
+      out.whatsappNumber = digitsOnly(out.whatsappNumber) || base.whatsappNumber;
+      return out;
+    }
+
+    function sortProducts(list) {
+      return list.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function uniqueProducts(list) {
+      const seen = new Set();
+      return list.map((p) => {
+        let id = p.id, n = 2;
+        while (seen.has(id)) id = `${p.id}-${n++}`;
+        seen.add(id);
+        if (id !== p.id) log.warn("datos", `Referencia duplicada "${p.id}" renombrada a "${id}"`);
+        return id === p.id ? p : { ...p, id };
+      });
+    }
+
+    function normalizeStoreState(raw) {
+      const src = raw && typeof raw === "object" ? raw : {};
+      const products = Array.isArray(src.products)
+        ? src.products.map(normalizeProduct).filter(Boolean)
+        : cloneDefaultState().products.map(normalizeProduct);
+      return { settings: normalizeSettings(src.settings), products: sortProducts(uniqueProducts(products)) };
+    }
+
+    /* 4. ESTADO EN MEMORIA Y CACHÉ LOCAL ===================================== */
+    let storeState = { settings: normalizeSettings(null), products: [] };
+    let currentCategory = "all";
+    let draftPhotos = [];
+    let modalGalleryState = { product: null, photoIndex: 0, selectedSize: "" };
+
+    const app = {
+      mode: "booting",          // local | cloud | offline
+      schemaReady: false,
+      legacyReadOnly: false,
+      loading: true,
+      gotServerProducts: false,
+      schemaRetries: 0
+    };
+    const ui = {
+      savingProduct: false, savingSettings: false, resetting: false, processingPhotos: false,
+      busyIds: new Set(), productFormDirty: false, settingsDirty: false,
+      loginFails: 0, loginLockedUntil: 0
+    };
+
+    function cachePayload(state) {
+      return { v: 4, savedAt: Date.now(), settings: state.settings, products: state.products };
+    }
+
+    function saveCache() {
+      const payload = cachePayload(storeState);
+      if (storageSet("localStorage", LOCAL_CACHE_KEY, JSON.stringify(payload))) {
+        LEGACY_CACHE_KEYS.forEach((k) => storageRemove("localStorage", k));
+        return;
+      }
+      const lite = {
+        ...payload, lite: true,
+        products: payload.products.map((p) => ({ ...p, photos: p.photos.map((ph) => ({ label: ph.label, url: ph.url.startsWith("data:") ? "" : ph.url })) }))
+      };
+      LEGACY_CACHE_KEYS.forEach((k) => storageRemove("localStorage", k));
+      if (storageSet("localStorage", LOCAL_CACHE_KEY, JSON.stringify(lite))) {
+        log.warn("cache", "localStorage lleno: caché guardada sin fotos Base64 (la nube sigue siendo la fuente real)");
       }
     }
 
+    function loadCache() {
+      for (const key of [LOCAL_CACHE_KEY].concat(LEGACY_CACHE_KEYS)) {
+        const raw = storageGet("localStorage", key);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.products)) throw new Error("estructura inválida");
+          const state = normalizeStoreState(parsed);
+          log.info("cache", `Caché local cargada (${key})`, { productos: state.products.length, ligera: Boolean(parsed.lite) });
+          return state;
+        } catch (err) {
+          log.warn("cache", `Caché corrupta descartada (${key})`, errMsg(err));
+          storageRemove("localStorage", key);
+        }
+      }
+      return null;
+    }
+
+    /* Persistencia estricta en modo local (sin Firebase): si no cabe, NO se guarda */
+    function commitLocal(mutator) {
+      const next = JSON.parse(JSON.stringify(storeState));
+      mutator(next);
+      next.products = sortProducts(next.products);
+      const json = JSON.stringify(cachePayload(next));
+      if (!storageSet("localStorage", LOCAL_CACHE_KEY, json)) {
+        throw new Error(`El almacenamiento del navegador está lleno o bloqueado (${formatBytes(json.length)}). No se guardó nada.`);
+      }
+      storeState = next;
+      log.info("local", "Estado guardado en localStorage", { productos: next.products.length, bytes: json.length });
+      onStateChanged("local-write");
+    }
+
+    /* 5. CAPA DE PERSISTENCIA EN FIRESTORE (1 DOC POR DROP) ================== */
+    let db = null;
+    let confirmedProducts = new Map();
+    const col = () => db.collection(APP_CONFIG.FIRESTORE_COLLECTION);
+    const docIdFor = (productId) => "p_" + encodeURIComponent(productId).replace(/%/g, "_");
+
+    function isFirebaseConfigured() {
+      const cfg = APP_CONFIG.FIREBASE;
+      return Boolean(cfg && cfg.apiKey && cfg.projectId && cfg.appId);
+    }
+
+    function setCloudStatus(ok, label) {
+      const dot = $("cloudStatusDot");
+      const text = $("cloudStatusText");
+      if (text && text.textContent !== label) log.info("estado", label);
+      if (dot) dot.classList.toggle("cloud-ok", ok);
+      if (text) text.textContent = label;
+    }
+
+    function initFirebase() {
+      if (typeof firebase === "undefined" || !firebase.firestore) {
+        log.error("firebase", "El SDK de Firebase no cargó (CDN bloqueado o sin red)");
+        return false;
+      }
+      try {
+        const fbApp = firebase.apps.length ? firebase.app() : firebase.initializeApp(APP_CONFIG.FIREBASE);
+        db = fbApp.firestore();
+        try {
+          db.settings({ experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true, merge: true });
+        } catch (e) { log.warn("firebase", "No se aplicaron ajustes de Firestore", errMsg(e)); }
+        log.info("firebase", "Firestore inicializado", { proyecto: APP_CONFIG.FIREBASE.projectId });
+        return true;
+      } catch (err) {
+        log.error("firebase", "Error inicializando Firebase", err);
+        return false;
+      }
+    }
+
+    function toCloudDoc(p) {
+      return {
+        kind: "product", schema: 2,
+        id: p.id, status: p.status, name: p.name, brand: p.brand, category: p.category,
+        featured: Boolean(p.featured), price: p.price, badge: p.badge, scarce: Boolean(p.scarce),
+        sizes: p.sizes.slice(), photos: p.photos.map((ph) => ({ url: ph.url, label: ph.label })),
+        createdAt: p.createdAt || Date.now(),
+        updatedAt: p.updatedAt || new Date().toISOString()
+      };
+    }
+
+    function settingsDoc(settings, origin) {
+      const doc = { kind: "settings", schema: 2, settings: { ...settings }, updatedAt: new Date().toISOString() };
+      if (origin) doc.initializedFrom = origin;
+      return doc;
+    }
+
+    function assertDocSize(data, label) {
+      const bytes = byteLength(JSON.stringify(data)) + 256;
+      if (bytes > LIMITS.DOC_SAFE_BYTES) {
+        const e = new Error(`"${label}" pesa ${formatBytes(bytes)} y supera el máximo seguro por documento (${formatBytes(LIMITS.DOC_SAFE_BYTES)}). Quita fotos o vuelve a subirlas con el optimizador.`);
+        e.code = "doc-too-large";
+        throw e;
+      }
+      return bytes;
+    }
+
+    async function commitInChunks(writers, label) {
+      for (let i = 0; i < writers.length; i += LIMITS.BATCH_OPS) {
+        const batch = db.batch();
+        writers.slice(i, i + LIMITS.BATCH_OPS).forEach((w) => w(batch));
+        await withTimeout(batch.commit(), LIMITS.WRITE_TIMEOUT, label);
+      }
+      log.info("firestore", `${label}: ${writers.length} operación(es) confirmadas por el servidor`);
+    }
+
+    /* Crea el esquema v2 si no existe: migra store_state_v1 o siembra los valores por defecto.
+       El documento de configuración se escribe al FINAL: es la marca de "migración completa". */
+    async function ensureCloudSchema() {
+      const settingsRef = col().doc(APP_CONFIG.SETTINGS_DOC_ID);
+      const snap = await withTimeout(settingsRef.get(), LIMITS.READ_TIMEOUT, "Leer configuración");
+      if (snap.exists) { log.info("firestore", "Esquema v2 presente"); return; }
+
+      const [legacySnap, anyProduct] = await Promise.all([
+        withTimeout(col().doc(APP_CONFIG.FIRESTORE_DOC_ID).get(), LIMITS.READ_TIMEOUT, "Leer catálogo v1"),
+        withTimeout(col().where("kind", "==", "product").limit(1).get(), LIMITS.READ_TIMEOUT, "Leer drops")
+      ]);
+      const origin = legacySnap.exists ? "v1" : "seed";
+      const source = normalizeStoreState(legacySnap.exists ? legacySnap.data() : cloneDefaultState());
+      log.info("firestore", `Inicializando esquema v2 desde ${origin}`, { productos: source.products.length });
+
+      const writers = [];
+      if (anyProduct.empty) {
+        const base = Date.now();
+        source.products.forEach((p, i) => {
+          const data = toCloudDoc({ ...p, createdAt: base - i * 1000 });
+          assertDocSize(data, p.id);
+          writers.push((b) => b.set(col().doc(docIdFor(p.id)), data));
+        });
+      }
+      writers.push((b) => b.set(settingsRef, settingsDoc(source.settings, origin)));
+      try {
+        await commitInChunks(writers, `Migración ${origin} → v2`);
+      } catch (err) {
+        if (legacySnap.exists) {
+          app.legacyReadOnly = true;
+          app.loading = false;
+          storeState = source;
+          log.warn("firestore", "No se pudo migrar; mostrando catálogo v1 en solo lectura", errMsg(err));
+          onStateChanged("legacy");
+        }
+        throw err;
+      }
+    }
+
+    async function ensureSchemaWithRetry() {
+      try {
+        await ensureCloudSchema();
+        app.schemaReady = true;
+        log.info("firestore", "Nube lista para escrituras");
+      } catch (err) {
+        log.error("firestore", "No se pudo verificar/crear el esquema en la nube", { code: err && err.code, msg: describeFirestoreError(err) });
+        if (err && err.code === "permission-denied") {
+          setCloudStatus(false, "Permiso denegado en Firestore · Usando caché local");
+          return;
+        }
+        if (app.legacyReadOnly || app.schemaRetries >= 6) return;
+        const wait = Math.min(60000, 3000 * Math.pow(2, app.schemaRetries++));
+        log.info("firestore", `Reintentando verificación de esquema en ${Math.round(wait / 1000)} s`);
+        setTimeout(ensureSchemaWithRetry, wait);
+      }
+    }
+
+    function onListenerError(what, err, restart) {
+      const msg = describeFirestoreError(err);
+      log.error("firestore", `Listener de ${what} detenido`, { code: err && err.code, msg });
+      const denied = err && err.code === "permission-denied";
+      setCloudStatus(false, denied ? "Permiso denegado en Firestore · Usando caché local" : "Sin conexión nube · Usando caché local");
+      if (app.loading) { app.loading = false; refreshAllViews(); }
+      if (isAdminVisible()) showToast(`⚠ Error leyendo ${what} de la nube: ${msg}`, { error: true });
+      if (!denied) setTimeout(restart, 15000);
+    }
+
+    function listenSettings() {
+      col().doc(APP_CONFIG.SETTINGS_DOC_ID).onSnapshot({ includeMetadataChanges: true }, (snap) => {
+        if (snap.metadata.hasPendingWrites) return; // solo datos confirmados
+        if (!snap.exists) return;
+        const data = snap.data() || {};
+        storeState.settings = normalizeSettings(data.settings);
+        log.info("firestore", `Configuración recibida (${snap.metadata.fromCache ? "caché" : "servidor"})`);
+        onStateChanged("settings");
+      }, (err) => onListenerError("configuración", err, listenSettings));
+    }
+
+    let lastProductsSignal = "";
+    function listenProducts() {
+      col().where("kind", "==", "product").onSnapshot({ includeMetadataChanges: true }, (snap) => {
+        const fromCache = snap.metadata.fromCache;
+        if (fromCache && !app.gotServerProducts && snap.empty) {
+          log.info("firestore", "Snapshot vacío desde caché ignorado (esperando servidor)");
+          return;
+        }
+        const next = new Map();
+        let pending = 0, corrupt = 0;
+        snap.forEach((doc) => {
+          if (doc.metadata.hasPendingWrites) {
+            pending++;
+            const prev = confirmedProducts.get(doc.id);
+            if (prev) next.set(doc.id, prev); // mientras no confirme el servidor, se muestra la versión confirmada
+            return;
+          }
+          const p = normalizeProduct(doc.data());
+          if (p) next.set(doc.id, p);
+          else { corrupt++; log.warn("firestore", `Documento de drop inválido ignorado: ${doc.id}`); }
+        });
+        const signal = `${fromCache}|${pending}`;
+        if (snap.docChanges().length === 0 && signal === lastProductsSignal && !app.loading) return;
+        lastProductsSignal = signal;
+        confirmedProducts = next;
+        if (!fromCache) app.gotServerProducts = true;
+        app.loading = false;
+        storeState.products = sortProducts(uniqueProducts(Array.from(next.values())));
+        setCloudStatus(!fromCache, fromCache ? "Sin conexión nube · Usando caché local" : "Sincronizado en Nube (Firestore)");
+        log.info("firestore", `Drops recibidos (${fromCache ? "caché" : "servidor"})`, { total: next.size, pendientes: pending, corruptos: corrupt });
+        onStateChanged("products");
+      }, (err) => onListenerError("drops", err, listenProducts));
+    }
+
+    function assertCanWrite() {
+      if (app.mode === "local") return;
+      if (app.mode === "offline") throw new Error("Firebase no pudo iniciarse (SDK bloqueado o configuración inválida). No se guardó nada.");
+      if (app.legacyReadOnly) throw new Error("Firestore rechazó la migración del catálogo (revisa las reglas de seguridad). No se guardó nada.");
+      if (!app.schemaReady) throw new Error("Aún no hay conexión confirmada con la nube. Espera a que el estado diga «Sincronizado» e inténtalo de nuevo.");
+    }
+
+    function applyConfirmedProduct(product, originalId) {
+      storeState.products = sortProducts([product].concat(storeState.products.filter((p) => p.id !== product.id && p.id !== originalId)));
+      confirmedProducts.set(docIdFor(product.id), product);
+      if (originalId && originalId !== product.id) confirmedProducts.delete(docIdFor(originalId));
+      onStateChanged("write");
+    }
+
+    const repo = {
+      async saveProduct(product, originalId) {
+        assertCanWrite();
+        if (app.mode === "local") {
+          return commitLocal((s) => { s.products = [product].concat(s.products.filter((p) => p.id !== product.id && p.id !== originalId)); });
+        }
+        const data = toCloudDoc(product);
+        const bytes = assertDocSize(data, product.id);
+        const renamed = Boolean(originalId) && originalId !== product.id;
+        log.info("firestore", `Escribiendo drop ${product.id}`, { bytes, renombradoDesde: renamed ? originalId : null });
+        try {
+          if (renamed) {
+            const batch = db.batch();
+            batch.set(col().doc(docIdFor(product.id)), data);
+            batch.delete(col().doc(docIdFor(originalId)));
+            await withTimeout(batch.commit(), LIMITS.WRITE_TIMEOUT, `Guardar ${product.id}`);
+          } else {
+            await withTimeout(col().doc(docIdFor(product.id)).set(data), LIMITS.WRITE_TIMEOUT, `Guardar ${product.id}`);
+          }
+        } catch (err) {
+          log.error("firestore", `Escritura rechazada: ${product.id}`, { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        log.info("firestore", `Drop ${product.id} confirmado por el servidor`);
+        applyConfirmedProduct(normalizeProduct(data), originalId);
+      },
+
+      async setStatus(id, status) {
+        assertCanWrite();
+        const updatedAt = new Date().toISOString();
+        if (app.mode === "local") {
+          return commitLocal((s) => { const p = s.products.find((x) => x.id === id); if (p) { p.status = status; p.updatedAt = updatedAt; } });
+        }
+        try {
+          await withTimeout(col().doc(docIdFor(id)).update({ status, updatedAt }), LIMITS.WRITE_TIMEOUT, `Estado de ${id}`);
+        } catch (err) {
+          log.error("firestore", `Cambio de estado rechazado: ${id}`, { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        const p = storeState.products.find((x) => x.id === id);
+        if (p) applyConfirmedProduct({ ...p, status, updatedAt }, id);
+      },
+
+      async deleteProduct(id) {
+        assertCanWrite();
+        if (app.mode === "local") return commitLocal((s) => { s.products = s.products.filter((p) => p.id !== id); });
+        try {
+          await withTimeout(col().doc(docIdFor(id)).delete(), LIMITS.WRITE_TIMEOUT, `Eliminar ${id}`);
+        } catch (err) {
+          log.error("firestore", `Eliminación rechazada: ${id}`, { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        confirmedProducts.delete(docIdFor(id));
+        storeState.products = storeState.products.filter((p) => p.id !== id);
+        log.info("firestore", `Drop ${id} eliminado`);
+        onStateChanged("delete");
+      },
+
+      async saveSettings(settings) {
+        assertCanWrite();
+        if (app.mode === "local") return commitLocal((s) => { s.settings = settings; });
+        try {
+          await withTimeout(col().doc(APP_CONFIG.SETTINGS_DOC_ID).set(settingsDoc(settings), { merge: true }), LIMITS.WRITE_TIMEOUT, "Guardar configuración");
+        } catch (err) {
+          log.error("firestore", "Configuración rechazada", { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        storeState.settings = settings;
+        log.info("firestore", "Configuración confirmada por el servidor");
+        onStateChanged("settings-write");
+      },
+
+      async resetAll() {
+        assertCanWrite();
+        const seed = normalizeStoreState(cloneDefaultState());
+        const base = Date.now();
+        seed.products = seed.products.map((p, i) => ({ ...p, createdAt: base - i * 1000 }));
+        if (app.mode === "local") return commitLocal((s) => { s.settings = seed.settings; s.products = seed.products; });
+        try {
+          const all = await withTimeout(col().where("kind", "==", "product").get(), LIMITS.READ_TIMEOUT, "Leer drops");
+          const seedIds = new Set(seed.products.map((p) => docIdFor(p.id)));
+          const writers = [];
+          all.forEach((doc) => { if (!seedIds.has(doc.id)) writers.push((b) => b.delete(doc.ref)); });
+          seed.products.forEach((p) => writers.push((b) => b.set(col().doc(docIdFor(p.id)), toCloudDoc(p))));
+          writers.push((b) => b.set(col().doc(APP_CONFIG.SETTINGS_DOC_ID), settingsDoc(seed.settings, "reset")));
+          await commitInChunks(writers, "Restaurar valores originales");
+        } catch (err) {
+          log.error("firestore", "Restauración rechazada", { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        storeState = { settings: seed.settings, products: sortProducts(seed.products) };
+        confirmedProducts = new Map(seed.products.map((p) => [docIdFor(p.id), p]));
+        onStateChanged("reset");
+      }
+    };
+
+    /* 6. COMPRESOR DE IMÁGENES ANTI-CUELGUES (HEIC/HEIF → WEBP/JPEG) ========= */
+    let heicLoader = null;
+    function loadHeic2any() {
+      if (typeof window.heic2any === "function") return Promise.resolve(window.heic2any);
+      if (heicLoader) return heicLoader;
+      heicLoader = withTimeout(new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = HEIC_LIB_URL;
+        s.async = true;
+        s.onload = () => (typeof window.heic2any === "function" ? resolve(window.heic2any) : reject(new Error("heic2any cargó pero no quedó disponible")));
+        s.onerror = () => reject(new Error("no se pudo descargar el conversor HEIC (heic2any)"));
+        document.head.appendChild(s);
+      }), 30000, "Descarga del conversor HEIC").catch((err) => { heicLoader = null; throw err; });
+      return heicLoader;
+    }
+
+    function isHeicByMeta(file) {
+      const n = (file.name || "").toLowerCase();
+      const t = (file.type || "").toLowerCase();
+      return /\.(heic|heif)$/.test(n) || /hei[cf]/.test(t);
+    }
+
+    function readSlice(file, start, end) {
+      const blob = file.slice(start, end);
+      if (blob.arrayBuffer) return blob.arrayBuffer();
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.readAsArrayBuffer(blob);
+      });
+    }
+
+    async function sniffHeic(file) {
+      try {
+        const head = new Uint8Array(await readSlice(file, 0, 16));
+        const txt = String.fromCharCode.apply(null, Array.from(head.subarray(4, 12)));
+        return txt.slice(0, 4) === "ftyp" && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(txt.slice(4, 8));
+      } catch (e) { return false; }
+    }
+
+    function loadImage(blob, ms) {
+      return new Promise((resolve, reject) => {
+        let url;
+        try { url = URL.createObjectURL(blob); }
+        catch (e) { reject(new Error("el navegador no pudo leer el archivo")); return; }
+        const img = new Image();
+        let done = false;
+        const release = () => { try { URL.revokeObjectURL(url); } catch (e) {} };
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true; release(); img.src = "";
+          reject(new Error(`la decodificación superó ${Math.round(ms / 1000)} s (archivo demasiado grande o dañado)`));
+        }, ms);
+        img.onload = () => { if (done) return; done = true; clearTimeout(timer); resolve({ img, release }); };
+        img.onerror = () => {
+          if (done) return;
+          done = true; clearTimeout(timer); release();
+          reject(new Error("el navegador no pudo decodificar la imagen (archivo dañado o formato no soportado)"));
+        };
+        img.src = url;
+      });
+    }
+
+    async function decodeAnyImage(file) {
+      const heic = isHeicByMeta(file) || (await sniffHeic(file));
+      if (!heic) {
+        if (file.type && !/^image\//i.test(file.type)) throw new Error(`no es una imagen (tipo ${file.type})`);
+        return loadImage(file, LIMITS.DECODE_TIMEOUT);
+      }
+      try {
+        const native = await loadImage(file, 12000); // Safari moderno abre HEIC de forma nativa
+        log.info("img", `HEIC decodificado de forma nativa: ${file.name}`);
+        return native;
+      } catch (e) {
+        log.info("img", `Sin soporte HEIC nativo para ${file.name}; usando heic2any`);
+      }
+      let converter;
+      try { converter = await loadHeic2any(); }
+      catch (e) { throw new Error(`este navegador no abre HEIC/HEIF y ${errMsg(e)}; revisa tu conexión o exporta la foto como JPG`); }
+      let out;
+      try {
+        out = await withTimeout(converter({ blob: file, toType: "image/jpeg", quality: 0.9 }), LIMITS.HEIC_TIMEOUT, "Conversión HEIC");
+      } catch (e) {
+        throw new Error(`conversión HEIC fallida (${errMsg(e)}); el archivo puede estar dañado o usar una variante HEIF no soportada`);
+      }
+      const blob = Array.isArray(out) ? out[0] : out;
+      if (!blob || !blob.size) throw new Error("la conversión HEIC no devolvió ninguna imagen");
+      return loadImage(blob, LIMITS.DECODE_TIMEOUT);
+    }
+
+    let webpSupported = null;
+    function canvasToBlob(canvas, type, q) {
+      return withTimeout(new Promise((res, rej) => {
+        try {
+          canvas.toBlob((b) => (b ? res(b) : rej(new Error(`el navegador no generó ${type} (memoria insuficiente)`))), type, q);
+        } catch (e) { rej(e); }
+      }), 20000, "Codificación de imagen");
+    }
+
+    async function encodeCanvas(canvas, q) {
+      if (webpSupported !== false) {
+        const b = await canvasToBlob(canvas, "image/webp", q);
+        if (b.type === "image/webp") { webpSupported = true; return { blob: b, format: "WebP" }; }
+        webpSupported = false;
+      }
+      return { blob: await canvasToBlob(canvas, "image/jpeg", q), format: "JPEG" };
+    }
+
+    function blobToDataURL(blob) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(new Error("no se pudo leer la imagen comprimida"));
+        r.readAsDataURL(blob);
+      });
+    }
+
+    /* Ajusta resolución y calidad hasta que la foto quepa en el presupuesto por documento */
+    async function compressImageToWebP(file) {
+      if (!file || !file.size) throw new Error("archivo vacío (0 bytes)");
+      if (file.size > LIMITS.MAX_INPUT_BYTES) throw new Error(`pesa ${formatBytes(file.size)}; el máximo admitido es ${formatBytes(LIMITS.MAX_INPUT_BYTES)}`);
+      const { img, release } = await decodeAnyImage(file);
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      const canvas = document.createElement("canvas");
+      try {
+        if (!srcW || !srcH) throw new Error("la imagen no tiene dimensiones válidas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("el navegador no pudo crear el lienzo de compresión (memoria insuficiente)");
+        for (const maxDim of [LIMITS.IMG_MAX_DIM, 1200, 1000, 820, 680]) {
+          const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+          const w = Math.max(1, Math.round(srcW * scale));
+          const h = Math.max(1, Math.round(srcH * scale));
+          canvas.width = w;
+          canvas.height = h;
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          for (const q of [LIMITS.IMG_QUALITY, 0.72, 0.62, 0.5]) {
+            const out = await encodeCanvas(canvas, q);
+            const chars = `data:${out.blob.type};base64,`.length + Math.ceil(out.blob.size / 3) * 4;
+            if (chars <= LIMITS.MAX_PHOTO_CHARS) {
+              const dataUrl = await blobToDataURL(out.blob);
+              return { dataUrl, originalBytes: file.size, compressedBytes: out.blob.size, width: w, height: h, format: out.format, quality: q };
+            }
+          }
+        }
+        throw new Error(`no se logró bajar de ${formatBytes(LIMITS.MAX_PHOTO_CHARS)} ni reduciendo la resolución`);
+      } finally {
+        release();
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    }
+
+    /* 7. ENRUTADOR (/ ↔ /admin o #admin) Y SESIÓN ============================ */
+    function isAdminRoute() {
+      const path = window.location.pathname.toLowerCase().replace(/\/+$/, "");
+      const hash = window.location.hash.toLowerCase();
+      return path.endsWith("/admin") || hash === "#admin" || hash.startsWith("#admin/");
+    }
+    const isAdminAuthed = () => storageGet("sessionStorage", ADMIN_SESSION_KEY) === "true";
+    const isAdminVisible = () => isAdminRoute() && isAdminAuthed();
+
+    function navigateToPublic() {
+      const path = window.location.pathname;
+      if (/\/admin\/?$/i.test(path)) {
+        const target = path.replace(/\/admin\/?$/i, "/") + "#catalogo";
+        try { window.history.pushState({}, "", target); }
+        catch (e) { window.location.href = target; return; }
+      } else if (window.location.hash.toLowerCase().startsWith("#admin")) {
+        window.location.hash = "#catalogo";
+      }
+      syncRouteViews();
+      const cat = $("catalogo");
+      if (cat) cat.scrollIntoView();
+    }
+
+    let wasAdminVisible = false;
+    function syncRouteViews() {
+      const publicApp = $("publicApp"), adminApp = $("adminApp");
+      const loginGate = $("adminLoginGate"), workspace = $("adminWorkspace");
+      if (!publicApp || !adminApp || !loginGate || !workspace) { log.error("router", "Faltan contenedores principales del DOM"); return; }
+      if (isAdminRoute()) {
+        closeModal();
+        publicApp.classList.add("hidden");
+        adminApp.classList.add("active");
+        const authed = isAdminAuthed();
+        loginGate.style.display = authed ? "none" : "block";
+        workspace.style.display = authed ? "block" : "none";
+        if (authed) {
+          safeRun(renderAdminStockList, "listado admin");
+          if (!ui.settingsDirty || !wasAdminVisible) { ui.settingsDirty = false; safeRun(populateSettingsForm, "configuración"); }
+        }
+        wasAdminVisible = authed;
+      } else {
+        adminApp.classList.remove("active");
+        publicApp.classList.remove("hidden");
+        wasAdminVisible = false;
+      }
+    }
+
+    /* 8. RENDER DE LA VISTA PÚBLICA ========================================== */
+    function showToast(msg, opts) {
+      const o = opts || {};
+      const el = $("toastBanner");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      if (!o.sticky) showToast._t = setTimeout(() => el.classList.remove("show"), o.error ? 7000 : 3400);
+    }
+
+    function setText(id, text) {
+      const el = $(id);
+      if (el) el.textContent = text;
+    }
+
+    function socialHandle(value) {
+      let v = String(value || "").trim();
+      if (/^https?:\/\//i.test(v)) {
+        try { v = new URL(v).pathname.split("/").filter(Boolean).pop() || ""; } catch (e) { v = ""; }
+      }
+      return v.replace(/^@+/, "").replace(/\s+/g, "");
+    }
+
+    function applyStoreTexts() {
+      const s = storeState.settings;
+      setText("displayShippingTitle", s.shippingTitle);
+      setText("displayShippingDesc", s.shippingDesc);
+      setText("displayWholesaleTitle", s.wholesaleTitle);
+      setText("displayWholesaleDesc", s.wholesaleDesc);
+      setText("displayHeroQuote", `“${s.mainQuote}”`);
+      setText("displayManifestoQuote", `“${s.mainQuote}”`);
+      setText("displayManifestoSub", s.manifestoSub);
+      setText("displayFooterBio", `${s.mainQuote} Catálogo digital con stock real.`);
+      const loc = $("displayLocation");
+      if (loc) loc.innerHTML = `${escapeHtml(s.locLine1)}<br>${escapeHtml(s.locLine2)}`;
+
+      const tk = socialHandle(s.tiktok), ig = socialHandle(s.instagram);
+      setText("displayTiktokHandle", tk ? `@${tk}` : "");
+      setText("displayIgHandle", ig ? `@${ig}` : "");
+      const tkLink = $("displayTiktokLink"), igLink = $("displayIgLink");
+      if (tkLink) tkLink.href = tk ? `https://www.tiktok.com/@${encodeURIComponent(tk)}` : "https://www.tiktok.com/";
+      if (igLink) igLink.href = ig ? `https://www.instagram.com/${encodeURIComponent(ig)}` : "https://www.instagram.com/";
+    }
+
+    function getPublicVisibleProducts() {
+      return storeState.products.filter((item) => item.status === "published" || item.status === "sold_out");
+    }
+
+    function updateBrandDropdown() {
+      const brandFilter = $("brandFilter");
+      if (!brandFilter) return;
+      const prev = brandFilter.value;
+      const uniqueBrands = Array.from(new Set(getPublicVisibleProducts().map((p) => p.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+      brandFilter.innerHTML =
+        `<option value="all">Todas las marcas</option>` +
+        uniqueBrands.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+      brandFilter.value = uniqueBrands.includes(prev) ? prev : "all";
+    }
+
     function renderProducts() {
-      const brandVal = brandFilter.value;
-      const query = searchInput.value.toLowerCase().trim();
+      const grid = $("productGrid");
+      if (!grid) return;
+      const brandVal = ($("brandFilter") || {}).value || "all";
+      const query = fold(($("searchInput") || {}).value || "").trim();
       const publicProducts = getPublicVisibleProducts();
 
-      const filtered = publicProducts.filter(item => {
-        const matchesCat =
-          currentCategory === "all" ||
-          item.category === currentCategory;
+      if (app.loading && publicProducts.length === 0) { grid.innerHTML = ""; return; }
 
+      const filtered = publicProducts.filter((item) => {
+        const matchesCat = currentCategory === "all" || item.category === currentCategory;
         const matchesBrand = brandVal === "all" || item.brand === brandVal;
-        const matchesSearch =
-          item.name.toLowerCase().includes(query) ||
-          item.brand.toLowerCase().includes(query) ||
-          item.id.toLowerCase().includes(query);
-
+        const matchesSearch = !query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query));
         return matchesCat && matchesBrand && matchesSearch;
       });
 
@@ -3065,62 +3528,66 @@
 
             <div class="sizes-row">
               <span class="sizes-label">Tallas:</span>
-              ${item.sizes.map(size => `<span class="size-pill">${escapeHtml(size)}</span>`).join("")}
+              ${item.sizes.map((size) => `<span class="size-pill">${escapeHtml(size)}</span>`).join("")}
             </div>
           </article>
         `;
       }).join("");
-
-      document.querySelectorAll(".product-card").forEach(card => {
-        card.addEventListener("click", () => {
-          const item = publicProducts.find(p => p.id === card.dataset.id);
-          if (item) openProductModal(item);
-        });
-      });
     }
 
-    /* =========================================================================
-       7. MODAL VISTA RÁPIDA + GALERÍA MULTIFOTO + WHATSAPP DIRECTO
-       ========================================================================= */
+    /* 9. MODAL + GALERÍA MULTIFOTO + WHATSAPP ================================ */
     function buildWhatsAppOrderLink(item, selectedSize) {
-      const cleanPhone = String(storeState.settings.whatsappNumber || "").replace(/\D/g, "");
+      const phone = digitsOnly(storeState.settings.whatsappNumber);
       const message =
-        `¡Hola GOOD STYLE! Vi este producto en su catálogo web y me interesa:
-` +
-        `• Prenda: ${item.name} — ${item.brand}
-` +
-        `• Talla: ${selectedSize}
-` +
-        `• Precio: ${item.price}
-` +
-        `• Ref: ${item.id}
-` +
+        `¡Hola GOOD STYLE! Vi este producto en su catálogo web y me interesa:\n` +
+        `• Prenda: ${item.name} — ${item.brand}\n` +
+        `• Talla: ${selectedSize}\n` +
+        `• Precio: ${item.price}\n` +
+        `• Ref: ${item.id}\n` +
         `¿Tienen disponibilidad para coordinar pago y entrega?`;
+      if (phone.length < 8 || phone.length > 15) {
+        log.warn("whatsapp", `Número inválido (${phone || "vacío"}); se abre WhatsApp para elegir chat`);
+        return `https://wa.me/?text=${encodeURIComponent(message)}`;
+      }
+      return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    }
 
-      return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    function isModalOpen() {
+      const m = $("productModal");
+      return Boolean(m && m.classList.contains("open"));
     }
 
     function openProductModal(item) {
-      modalGalleryState = {
-        product: item,
-        photoIndex: 0,
-        selectedSize: item.sizes[0] || "Única"
-      };
+      const m = $("productModal");
+      if (!item || !m) return;
+      modalGalleryState = { product: item, photoIndex: 0, selectedSize: item.sizes[0] || "Única" };
       renderModalContent();
-      modal.classList.add("open");
-      modal.setAttribute("aria-hidden", "false");
+      m.classList.add("open");
+      m.setAttribute("aria-hidden", "false");
+    }
+
+    function closeModal() {
+      const m = $("productModal");
+      if (!m) return;
+      m.classList.remove("open");
+      m.setAttribute("aria-hidden", "true");
+      modalGalleryState.product = null;
     }
 
     function renderModalContent() {
-      const { product: item, photoIndex, selectedSize } = modalGalleryState;
-      if (!item) return;
+      const modalBody = $("modalBody");
+      const item = modalGalleryState.product;
+      if (!item || !modalBody) return;
 
-      const photos = item.photos;
-      const activePhoto = photos[photoIndex] || photos[0];
+      const photos = item.photos.length ? item.photos : [{ url: "", label: "Vista Principal" }];
+      const photoIndex = Math.min(Math.max(0, modalGalleryState.photoIndex | 0), photos.length - 1);
+      modalGalleryState.photoIndex = photoIndex;
+      const selectedSize = modalGalleryState.selectedSize;
+      const activePhoto = photos[photoIndex];
       const hasMultiple = photos.length > 1;
       const isSoldOut = item.status === "sold_out";
 
-      const stageMedia = activePhoto && activePhoto.url
+      const stageMedia = activePhoto.url
         ? `<img src="${escapeHtml(activePhoto.url)}" alt="${escapeHtml(item.name)} - ${escapeHtml(activePhoto.label)}" />`
         : `<div class="garment-placeholder">
              <div class="garment-icon">${getCategorySVG(item.category)}</div>
@@ -3142,6 +3609,7 @@
         : "";
 
       const waHref = buildWhatsAppOrderLink(item, selectedSize);
+      const s = storeState.settings;
 
       modalBody.innerHTML = `
         <div class="modal-layout">
@@ -3173,9 +3641,9 @@
                 ${isSoldOut ? "Tallas de referencia:" : "Selecciona tu talla:"}
               </span>
               <div class="modal-size-selector">
-                ${item.sizes.map(s => `
-                  <button type="button" class="modal-size-btn ${s === selectedSize ? "selected" : ""}" data-pick-size="${escapeHtml(s)}">
-                    ${escapeHtml(s)}
+                ${item.sizes.map((sz) => `
+                  <button type="button" class="modal-size-btn ${sz === selectedSize ? "selected" : ""}" data-pick-size="${escapeHtml(sz)}">
+                    ${escapeHtml(sz)}
                   </button>
                 `).join("")}
               </div>
@@ -3183,48 +3651,17 @@
 
             ${isSoldOut
               ? `<button type="button" class="btn-whatsapp" disabled>Pieza Agotada</button>`
-              : `<a href="${waHref}" target="_blank" rel="noopener" class="btn-whatsapp">
+              : `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener" class="btn-whatsapp">
                    <span>Consultar / Pedir por WhatsApp ↗</span>
                  </a>`
             }
 
             <p style="font-size: 0.78rem; color: var(--muted); font-weight: 600; border-top: 1px dashed var(--border-soft); padding-top: 0.8rem; margin-top: 0.9rem;">
-              Disponible en tienda física (<strong>${escapeHtml(storeState.settings.locLine1)}, ${escapeHtml(storeState.settings.locLine2)}</strong>) o mediante envíos nacionales.
+              Disponible en tienda física (<strong>${escapeHtml(s.locLine1)}, ${escapeHtml(s.locLine2)}</strong>) o mediante envíos nacionales.
             </p>
           </div>
         </div>
       `;
-
-      modalBody.querySelectorAll("[data-pick-size]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          modalGalleryState.selectedSize = btn.dataset.pickSize;
-          renderModalContent();
-        });
-      });
-
-      if (hasMultiple) {
-        document.getElementById("galPrevBtn").addEventListener("click", () => stepGallery(-1));
-        document.getElementById("galNextBtn").addEventListener("click", () => stepGallery(1));
-
-        modalBody.querySelectorAll("[data-thumb-idx]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            modalGalleryState.photoIndex = Number(btn.dataset.thumbIdx);
-            renderModalContent();
-          });
-        });
-
-        const stage = document.getElementById("galleryStage");
-        let touchStartX = 0;
-        stage.addEventListener("touchstart", e => {
-          touchStartX = e.changedTouches[0].screenX;
-        }, { passive: true });
-        stage.addEventListener("touchend", e => {
-          const diff = e.changedTouches[0].screenX - touchStartX;
-          if (Math.abs(diff) > 38) {
-            stepGallery(diff < 0 ? 1 : -1);
-          }
-        }, { passive: true });
-      }
     }
 
     function stepGallery(delta) {
@@ -3235,78 +3672,51 @@
       renderModalContent();
     }
 
-    function closeModal() {
-      modal.classList.remove("open");
-      modal.setAttribute("aria-hidden", "true");
-      modalGalleryState.product = null;
+    /* Si llega una actualización de la nube con el modal abierto, se sincroniza o se cierra */
+    function syncOpenModal() {
+      const current = modalGalleryState.product;
+      if (!current || !isModalOpen()) return;
+      const fresh = getPublicVisibleProducts().find((p) => p.id === current.id);
+      if (!fresh) { closeModal(); return; }
+      if (fresh.updatedAt === current.updatedAt && fresh.status === current.status && fresh.photos.length === current.photos.length) {
+        modalGalleryState.product = fresh;
+        return;
+      }
+      modalGalleryState.product = fresh;
+      if (!fresh.sizes.includes(modalGalleryState.selectedSize)) modalGalleryState.selectedSize = fresh.sizes[0] || "Única";
+      renderModalContent();
     }
 
-    modalClose.addEventListener("click", closeModal);
-    modal.addEventListener("click", e => {
-      if (e.target === modal) closeModal();
-    });
+    /* 10. PANEL DE ADMINISTRACIÓN ============================================ */
+    function findProduct(id) {
+      return storeState.products.find((p) => p.id === id) || null;
+    }
 
-    document.addEventListener("keydown", e => {
-      if (e.key === "Escape") {
-        closeModal();
-      } else if (modal.classList.contains("open")) {
-        if (e.key === "ArrowLeft") stepGallery(-1);
-        if (e.key === "ArrowRight") stepGallery(1);
-      }
-    });
+    function getEditingId() {
+      const v = ($("editProductIndex") || {}).value;
+      return v && v !== "-1" ? v : null;
+    }
 
-    /* =========================================================================
-       8. LÓGICA DEL PANEL DE ADMINISTRACIÓN (/admin o #admin)
-       ========================================================================= */
-    let draftPhotos = [];
-
-    document.getElementById("adminLoginForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const entered = document.getElementById("adminPinInput").value.trim();
-      const errorEl = document.getElementById("adminLoginError");
-
-      if (entered === APP_CONFIG.ADMIN_ACCESS_PIN) {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
-        errorEl.style.display = "none";
-        document.getElementById("adminPinInput").value = "";
-        syncRouteViews();
-        showToast("✓ Sesión de administrador iniciada");
-      } else {
-        errorEl.style.display = "block";
-      }
-    });
-
-    document.getElementById("adminLogoutBtn").addEventListener("click", () => {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-      syncRouteViews();
-      showToast("Sesión cerrada");
-    });
-
-    document.getElementById("backToCatalogFromLogin").addEventListener("click", (e) => {
-      e.preventDefault();
-      navigateToPublic();
-    });
-
-    document.getElementById("exitAdminToPublicBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      navigateToPublic();
-    });
-
-    document.querySelectorAll("[data-admin-tab]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-admin-tab]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const target = btn.dataset.adminTab;
-        document.getElementById("adminTabStock").style.display = target === "stock" ? "grid" : "none";
-        document.getElementById("adminTabSettings").style.display = target === "settings" ? "block" : "none";
+    function nextProductId() {
+      let max = 0;
+      storeState.products.forEach((p) => {
+        const m = /^GS-(\d+)$/i.exec(p.id);
+        if (m) max = Math.max(max, Number(m[1]));
       });
-    });
+      let n = Math.max(max, storeState.products.length) + 1, id;
+      do { id = `GS-${String(n++).padStart(3, "0")}`; } while (findProduct(id));
+      return id;
+    }
+
+    function categoryOptionExists(value) {
+      const sel = $("prodCategory");
+      return Boolean(sel && Array.from(sel.options).some((o) => o.value === value));
+    }
 
     function renderPhotoBuilder() {
-      const list = document.getElementById("photoBuilderList");
-      if (draftPhotos.length === 0) {
-        draftPhotos = [{ url: "", label: "Vista Frontal" }];
-      }
+      const list = $("photoBuilderList");
+      if (!list) return;
+      if (draftPhotos.length === 0) draftPhotos = [{ url: "", label: "Vista Frontal" }];
 
       list.innerHTML = draftPhotos.map((ph, idx) => `
         <div class="photo-builder-item">
@@ -3318,185 +3728,242 @@
           <button type="button" class="btn-mini danger" data-remove-photo="${idx}" title="Quitar foto">✕</button>
         </div>
       `).join("");
-
-      list.querySelectorAll("[data-photo-url]").forEach(inp => {
-        inp.addEventListener("input", () => {
-          draftPhotos[Number(inp.dataset.photoUrl)].url = inp.value.trim();
-        });
-      });
-
-      list.querySelectorAll("[data-photo-label]").forEach(inp => {
-        inp.addEventListener("input", () => {
-          draftPhotos[Number(inp.dataset.photoLabel)].label = inp.value;
-        });
-      });
-
-      list.querySelectorAll("[data-remove-photo]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const idx = Number(btn.dataset.removePhoto);
-          draftPhotos.splice(idx, 1);
-          renderPhotoBuilder();
-        });
-      });
     }
 
-    document.getElementById("addPhotoUrlRowBtn").addEventListener("click", () => {
-      draftPhotos.push({ url: "", label: `Vista ${draftPhotos.length + 1}` });
-      renderPhotoBuilder();
-    });
+    function addDraftPhoto(url) {
+      if (draftPhotos.length === 1 && !draftPhotos[0].url) draftPhotos[0] = { url, label: "Vista Frontal" };
+      else draftPhotos.push({ url, label: `Vista ${draftPhotos.length + 1}` });
+      ui.productFormDirty = true;
+    }
 
-    document.getElementById("triggerUploadBtn").addEventListener("click", () => {
-      document.getElementById("uploadPhotoFiles").click();
-    });
+    function compressionSuccessCard(file, result) {
+      const savingPct = result.originalBytes > 0
+        ? Math.max(0, Math.round((1 - result.compressedBytes / result.originalBytes) * 100))
+        : 0;
+      return `
+        <div class="compression-stat-card">
+          <img src="${result.dataUrl}" alt="Vista previa optimizada" />
+          <div>
+            <div style="font-weight: 800; color: #14532d;">
+              ${escapeHtml(file.name)}
+              <span class="compression-badge">${result.format} · ${result.width}×${result.height}px</span>
+            </div>
+            <div style="color: #166534; font-weight: 700; margin-top: 0.2rem;">
+              Original: ${formatBytes(result.originalBytes)} → Optimizada: ${formatBytes(result.compressedBytes)} (-${savingPct}%)
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
-    document.getElementById("uploadPhotoFiles").addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
+    function compressionErrorCard(fileName, reason) {
+      return `
+        <div class="compression-stat-card" style="background: #fef2f2; border-color: #dc2626;">
+          <div>
+            <div style="color: #991b1b; font-weight: 800;">Error procesando ${escapeHtml(fileName || "archivo sin nombre")}</div>
+            <div style="color: #991b1b; font-weight: 600; margin-top: 0.2rem;">Motivo: ${escapeHtml(reason)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function handlePhotoFiles(e) {
+      const input = e.target;
+      const files = Array.from(input.files || []);
+      input.value = "";
       if (!files.length) return;
+      if (ui.processingPhotos) { showToast("Espera a que termine la optimización en curso"); return; }
 
-      const feedbackContainer = document.getElementById("compressionFeedbackList");
-      feedbackContainer.innerHTML = `<p style="font-size: 0.78rem; font-weight: 700; color: var(--muted);">Optimizando ${files.length} imagen(es) a WebP (máx. 1400px)...</p>`;
+      const triggerBtn = $("triggerUploadBtn");
+      const feedback = $("compressionFeedbackList");
+      ui.processingPhotos = true;
+      if (triggerBtn) triggerBtn.disabled = true;
 
-      const statsCards = [];
+      const used = draftPhotos.filter((p) => p.url).length;
+      const slots = Math.max(0, LIMITS.MAX_PHOTOS - used);
+      const queue = files.slice(0, slots);
+      const skipped = files.slice(slots);
+      const cards = [];
+      log.info("img", `Procesando ${queue.length} imagen(es)`, { omitidas: skipped.length });
 
-      for (const file of files) {
-        try {
-          const result = await compressImageToWebP(file, 1400, 0.82);
-
-          if (draftPhotos.length === 1 && !draftPhotos[0].url) {
-            draftPhotos[0] = { url: result.dataUrl, label: "Vista Frontal" };
-          } else {
-            draftPhotos.push({
-              url: result.dataUrl,
-              label: `Vista ${draftPhotos.length + 1}`
-            });
+      try {
+        for (const file of queue) {
+          if (feedback) {
+            feedback.innerHTML = `<p style="font-size: 0.78rem; font-weight: 700; color: var(--muted);">Optimizando ${queue.length} imagen(es) a WebP (máx. 1400px)...</p>` + cards.join("");
           }
-
-          const savingPct = result.originalBytes > 0
-            ? Math.max(0, Math.round((1 - result.compressedBytes / result.originalBytes) * 100))
-            : 0;
-
-          statsCards.push(`
-            <div class="compression-stat-card">
-              <img src="${result.dataUrl}" alt="Vista previa optimizada" />
-              <div>
-                <div style="font-weight: 800; color: #14532d;">
-                  ${escapeHtml(file.name)}
-                  <span class="compression-badge">${result.format} · ${result.width}×${result.height}px</span>
-                </div>
-                <div style="color: #166534; font-weight: 700; margin-top: 0.2rem;">
-                  Original: ${formatBytes(result.originalBytes)} → Optimizada: ${formatBytes(result.compressedBytes)} (-${savingPct}%)
-                </div>
-              </div>
-            </div>
-          `);
-        } catch (err) {
-          statsCards.push(`
-            <div class="compression-stat-card" style="background: #fef2f2; border-color: #dc2626;">
-              <div style="color: #991b1b; font-weight: 800;">Error procesando ${escapeHtml(file.name)}</div>
-            </div>
-          `);
+          const t0 = performance.now();
+          try {
+            const result = await compressImageToWebP(file);
+            addDraftPhoto(result.dataUrl);
+            cards.push(compressionSuccessCard(file, result));
+            log.info("img", `Optimizada: ${file.name}`, {
+              original: formatBytes(result.originalBytes), final: formatBytes(result.compressedBytes),
+              px: `${result.width}x${result.height}`, formato: result.format, calidad: result.quality,
+              ms: Math.round(performance.now() - t0)
+            });
+          } catch (err) {
+            log.error("img", `Falló: ${file.name}`, { tipo: file.type || "desconocido", bytes: file.size, motivo: errMsg(err) });
+            cards.push(compressionErrorCard(file.name, errMsg(err)));
+          }
+          renderPhotoBuilder();
+          await new Promise((r) => setTimeout(r, 40)); // respiro para el recolector de memoria en móviles
         }
+        skipped.forEach((f) => cards.push(compressionErrorCard(f.name, `límite de ${LIMITS.MAX_PHOTOS} fotos por drop alcanzado (Firestore admite ~1 MiB por documento)`)));
+      } finally {
+        if (feedback) feedback.innerHTML = cards.join("");
+        renderPhotoBuilder();
+        ui.processingPhotos = false;
+        if (triggerBtn) triggerBtn.disabled = false;
       }
+    }
 
-      feedbackContainer.innerHTML = statsCards.join("");
-      renderPhotoBuilder();
-      e.target.value = "";
-    });
+    function isValidPhotoUrl(u) {
+      return /^https?:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(webp|jpe?g|png|gif|avif);base64,[a-z0-9+/]+=*$/i.test(u);
+    }
 
     function resetProductForm() {
-      document.getElementById("editProductIndex").value = "-1";
-      document.getElementById("productFormTitle").textContent = "Nuevo Drop / Prenda";
-      document.getElementById("prodId").value = `GS-${String(storeState.products.length + 1).padStart(3, "0")}`;
-      document.getElementById("prodStatus").value = "published";
-      document.getElementById("prodPrice").value = "";
-      document.getElementById("prodBrand").value = "";
-      document.getElementById("prodName").value = "";
-      document.getElementById("prodCategory").value = "camisetas";
-      document.getElementById("prodBadge").value = "En stock";
-      document.getElementById("prodSizes").value = "S, M, L, XL";
-      document.getElementById("prodFeatured").checked = false;
-      document.getElementById("prodScarce").checked = false;
-      document.getElementById("cancelEditBtn").style.display = "none";
-      document.getElementById("compressionFeedbackList").innerHTML = "";
+      const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+      set("editProductIndex", "-1");
+      setText("productFormTitle", "Nuevo Drop / Prenda");
+      set("prodId", nextProductId());
+      set("prodStatus", "published");
+      set("prodPrice", "");
+      set("prodBrand", "");
+      set("prodName", "");
+      set("prodCategory", DEFAULT_CATEGORY);
+      set("prodBadge", "En stock");
+      set("prodSizes", "S, M, L, XL");
+      if ($("prodFeatured")) $("prodFeatured").checked = false;
+      if ($("prodScarce")) $("prodScarce").checked = false;
+      if ($("cancelEditBtn")) $("cancelEditBtn").style.display = "none";
+      if ($("compressionFeedbackList")) $("compressionFeedbackList").innerHTML = "";
       draftPhotos = [{ url: "", label: "Vista Frontal" }];
+      ui.productFormDirty = false;
       renderPhotoBuilder();
     }
 
-    function loadProductIntoForm(index) {
-      const item = storeState.products[index];
-      if (!item) return;
-      document.getElementById("editProductIndex").value = String(index);
-      document.getElementById("productFormTitle").textContent = `Editando ${item.id}`;
-      document.getElementById("prodId").value = item.id;
-      document.getElementById("prodStatus").value = item.status || "published";
-      document.getElementById("prodPrice").value = item.price;
-      document.getElementById("prodBrand").value = item.brand;
-      document.getElementById("prodName").value = item.name;
-      document.getElementById("prodCategory").value = item.category;
-      document.getElementById("prodBadge").value = item.badge;
-      document.getElementById("prodSizes").value = item.sizes.join(", ");
-      document.getElementById("prodFeatured").checked = item.featured;
-      document.getElementById("prodScarce").checked = item.scarce;
-      document.getElementById("cancelEditBtn").style.display = "inline-flex";
-      document.getElementById("compressionFeedbackList").innerHTML = "";
-      draftPhotos = item.photos.map(ph => ({ ...ph }));
-      renderPhotoBuilder();
-    }
-
-    document.getElementById("cancelEditBtn").addEventListener("click", resetProductForm);
-
-    document.getElementById("productAdminForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const idx = Number(document.getElementById("editProductIndex").value);
-      const sizesArray = document.getElementById("prodSizes").value
-        .split(",")
-        .map(s => s.trim())
-        .filter(Boolean);
-
-      const cleanPhotos = draftPhotos.map((ph, i) => ({
-        url: ph.url.trim(),
-        label: ph.label.trim() || `Vista ${i + 1}`
-      }));
-
-      const newProduct = {
-        id: document.getElementById("prodId").value.trim(),
-        status: document.getElementById("prodStatus").value,
-        price: document.getElementById("prodPrice").value.trim(),
-        brand: document.getElementById("prodBrand").value.trim(),
-        name: document.getElementById("prodName").value.trim(),
-        category: document.getElementById("prodCategory").value,
-        badge: document.getElementById("prodBadge").value.trim() || "En stock",
-        sizes: sizesArray.length ? sizesArray : ["Única"],
-        featured: document.getElementById("prodFeatured").checked,
-        scarce: document.getElementById("prodScarce").checked,
-        photos: cleanPhotos.length ? cleanPhotos : [{ url: "", label: "Vista Frontal" }]
-      };
-
-      if (idx >= 0 && storeState.products[idx]) {
-        storeState.products[idx] = newProduct;
-      } else {
-        storeState.products.unshift(newProduct);
+    function loadProductIntoForm(id) {
+      const item = findProduct(id);
+      if (!item) { showToast("⚠ Ese drop ya no existe en el inventario", { error: true }); return; }
+      const set = (fid, v) => { const el = $(fid); if (el) el.value = v; };
+      set("editProductIndex", item.id);
+      setText("productFormTitle", `Editando ${item.id}`);
+      set("prodId", item.id);
+      set("prodStatus", item.status);
+      set("prodPrice", item.price);
+      set("prodBrand", item.brand);
+      set("prodName", item.name);
+      if (categoryOptionExists(item.category)) set("prodCategory", item.category);
+      else {
+        set("prodCategory", DEFAULT_CATEGORY);
+        showToast(`⚠ La categoría "${item.category}" ya no existe; elige una antes de guardar`, { error: true });
       }
+      set("prodBadge", item.badge);
+      set("prodSizes", item.sizes.join(", "));
+      if ($("prodFeatured")) $("prodFeatured").checked = item.featured;
+      if ($("prodScarce")) $("prodScarce").checked = item.scarce;
+      if ($("cancelEditBtn")) $("cancelEditBtn").style.display = "inline-flex";
+      if ($("compressionFeedbackList")) $("compressionFeedbackList").innerHTML = "";
+      draftPhotos = item.photos.map((ph) => ({ url: ph.url, label: ph.label }));
+      ui.productFormDirty = false;
+      renderPhotoBuilder();
+      const form = $("productAdminForm");
+      if (form && form.scrollIntoView) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
-      refreshAllViews();
-      await persistStoreState();
-      resetProductForm();
-    });
+    function buildProductFromForm(originalId) {
+      const val = (id) => String(($(id) || {}).value || "").trim();
+      const errors = [];
+      const id = val("prodId");
+      const name = val("prodName"), brand = val("prodBrand"), price = val("prodPrice");
+      const category = val("prodCategory"), status = val("prodStatus");
+
+      if (!id) errors.push("el Código / Ref es obligatorio");
+      else if (id.length > 40) errors.push("el Código / Ref admite máximo 40 caracteres");
+      if (!name) errors.push("el nombre es obligatorio");
+      if (!brand) errors.push("la marca es obligatoria");
+      if (!price) errors.push("el precio es obligatorio");
+      if (!categoryOptionExists(category)) errors.push("selecciona una categoría válida");
+      if (!VALID_STATUSES.includes(status)) errors.push("estado de publicación inválido");
+
+      const sizes = val("prodSizes").split(",").map((s) => s.trim()).filter(Boolean);
+      const photos = draftPhotos.map((ph, i) => ({
+        url: String(ph.url || "").trim(),
+        label: String(ph.label || "").trim().slice(0, 60) || `Vista ${i + 1}`
+      }));
+      photos.forEach((ph, i) => {
+        if (!ph.url) return;
+        if (!isValidPhotoUrl(ph.url)) errors.push(`Foto ${i + 1}: URL inválida (usa https://... o súbela con el optimizador)`);
+        else if (ph.url.startsWith("data:") && ph.url.length > LIMITS.MAX_PHOTO_CHARS) {
+          errors.push(`Foto ${i + 1}: pesa ${formatBytes(ph.url.length)} (máx. ${formatBytes(LIMITS.MAX_PHOTO_CHARS)}); súbela con el optimizador`);
+        }
+      });
+      const withImage = photos.filter((p) => p.url).length;
+      if (withImage > LIMITS.MAX_PHOTOS) errors.push(`máximo ${LIMITS.MAX_PHOTOS} fotos por drop (tienes ${withImage})`);
+
+      const clash = id && storeState.products.find((p) => p.id !== originalId && p.id.toLowerCase() === id.toLowerCase());
+      if (clash) errors.push(`ya existe un drop con la referencia ${clash.id}`);
+      if (errors.length) throw new Error(errors.join(" · "));
+
+      const prev = originalId ? findProduct(originalId) : null;
+      return normalizeProduct({
+        id, status, price, brand, name, category,
+        badge: val("prodBadge") || "En stock",
+        sizes: sizes.length ? sizes : ["Única"],
+        featured: Boolean(($("prodFeatured") || {}).checked),
+        scarce: Boolean(($("prodScarce") || {}).checked),
+        photos: photos.length ? photos : [{ url: "", label: "Vista Frontal" }],
+        createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(),
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    function setButtonBusy(btn, busy) {
+      if (!btn) return;
+      btn.disabled = busy;
+      btn.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+
+    async function handleProductSubmit(e) {
+      e.preventDefault();
+      if (ui.savingProduct) return;
+      if (ui.processingPhotos) { showToast("⚠ Espera a que terminen de optimizarse las fotos", { error: true }); return; }
+      const originalId = getEditingId();
+      let product;
+      try {
+        assertCanWrite();
+        product = buildProductFromForm(originalId);
+      } catch (err) {
+        log.warn("admin", "Drop no válido, no se envió", errMsg(err));
+        showToast(`⚠ No se guardó: ${errMsg(err)}`, { error: true });
+        return;
+      }
+      const btn = $("saveProductBtn");
+      ui.savingProduct = true;
+      setButtonBusy(btn, true);
+      if (app.mode === "cloud") showToast(`Guardando ${product.id} en la nube…`, { sticky: true });
+      try {
+        await repo.saveProduct(product, originalId);
+        showToast(app.mode === "cloud" ? "✓ Guardado y sincronizado en la nube" : "✓ Guardado en este navegador (Conecta Firebase para nube)");
+        resetProductForm();
+      } catch (err) {
+        showToast(`⚠ No se guardó ${product.id}: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.savingProduct = false;
+        setButtonBusy(btn, false);
+      }
+    }
 
     function renderAdminStockList() {
-      const container = document.getElementById("adminStockList");
-      document.getElementById("adminStockCount").textContent = storeState.products.length;
+      const container = $("adminStockList");
+      if (!container) return;
+      setText("adminStockCount", String(storeState.products.length));
 
-      const statusLabels = {
-        published: "Published",
-        draft: "Draft",
-        sold_out: "Sold Out"
-      };
-
-      container.innerHTML = storeState.products.map((item, idx) => {
+      container.innerHTML = storeState.products.map((item) => {
         const thumb = item.photos[0] && item.photos[0].url
           ? `<img src="${escapeHtml(item.photos[0].url)}" alt="${escapeHtml(item.name)}" />`
           : escapeHtml(item.id);
+        const busy = ui.busyIds.has(item.id) ? "disabled" : "";
 
         return `
           <div class="admin-stock-row">
@@ -3507,7 +3974,7 @@
                   <span style="font-size: 0.68rem; font-weight: 800; color: var(--accent); text-transform: uppercase;">
                     ${escapeHtml(item.brand)} · ${escapeHtml(item.id)}
                   </span>
-                  <span class="state-pill ${item.status}">${statusLabels[item.status] || "Published"}</span>
+                  <span class="state-pill ${item.status}">${STATUS_LABELS[item.status] || "Published"}</span>
                 </div>
                 <div style="font-size: 0.86rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   ${escapeHtml(item.name)}
@@ -3519,133 +3986,369 @@
             </div>
 
             <div class="admin-row-actions">
-              <select class="btn-mini" data-quick-status="${idx}" title="Cambiar estado">
+              <select class="btn-mini" data-quick-status="${escapeHtml(item.id)}" title="Cambiar estado" ${busy}>
                 <option value="published" ${item.status === "published" ? "selected" : ""}>Published</option>
                 <option value="draft" ${item.status === "draft" ? "selected" : ""}>Draft</option>
                 <option value="sold_out" ${item.status === "sold_out" ? "selected" : ""}>Sold Out</option>
               </select>
-              <button type="button" class="btn-mini" data-edit-idx="${idx}">Editar</button>
-              <button type="button" class="btn-mini danger" data-del-idx="${idx}">Eliminar</button>
+              <button type="button" class="btn-mini" data-edit-idx="${escapeHtml(item.id)}">Editar</button>
+              <button type="button" class="btn-mini danger" data-del-idx="${escapeHtml(item.id)}" ${busy}>Eliminar</button>
             </div>
           </div>
         `;
       }).join("");
+    }
 
-      container.querySelectorAll("[data-quick-status]").forEach(sel => {
-        sel.addEventListener("change", async () => {
-          const idx = Number(sel.dataset.quickStatus);
-          storeState.products[idx].status = sel.value;
-          refreshAllViews();
-          await persistStoreState();
-        });
-      });
+    async function handleQuickStatus(sel) {
+      const id = sel.dataset.quickStatus;
+      const item = findProduct(id);
+      const next = sel.value;
+      if (!item || ui.busyIds.has(id) || !VALID_STATUSES.includes(next) || item.status === next) return;
+      const prev = item.status;
+      ui.busyIds.add(id);
+      sel.disabled = true;
+      try {
+        await repo.setStatus(id, next);
+        showToast(`✓ ${id} ahora está en ${STATUS_LABELS[next]}`);
+      } catch (err) {
+        sel.value = prev;
+        showToast(`⚠ No se cambió el estado de ${id}: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.busyIds.delete(id);
+        sel.disabled = false;
+        refreshAllViews();
+      }
+    }
 
-      container.querySelectorAll("[data-edit-idx]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          loadProductIntoForm(Number(btn.dataset.editIdx));
-        });
-      });
-
-      container.querySelectorAll("[data-del-idx]").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const idx = Number(btn.dataset.delIdx);
-          const item = storeState.products[idx];
-          if (confirm(`¿Eliminar "${item.name}" (${item.id}) del inventario?`)) {
-            storeState.products.splice(idx, 1);
-            refreshAllViews();
-            await persistStoreState();
-          }
-        });
-      });
+    async function handleDelete(id) {
+      const item = findProduct(id);
+      if (!item || ui.busyIds.has(id)) return;
+      if (!confirm(`¿Eliminar "${item.name}" (${item.id}) del inventario?`)) return;
+      ui.busyIds.add(id);
+      refreshAllViews();
+      try {
+        await repo.deleteProduct(id);
+        if (getEditingId() === id) resetProductForm();
+        showToast(`✓ ${id} eliminado de la nube`);
+      } catch (err) {
+        showToast(`⚠ No se eliminó ${id}: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.busyIds.delete(id);
+        refreshAllViews();
+      }
     }
 
     function populateSettingsForm() {
       const s = storeState.settings;
-      document.getElementById("cfgWhatsappNumber").value = s.whatsappNumber || "";
-      document.getElementById("cfgShippingTitle").value = s.shippingTitle;
-      document.getElementById("cfgShippingDesc").value = s.shippingDesc;
-      document.getElementById("cfgWholesaleTitle").value = s.wholesaleTitle;
-      document.getElementById("cfgWholesaleDesc").value = s.wholesaleDesc;
-      document.getElementById("cfgMainQuote").value = s.mainQuote;
-      document.getElementById("cfgManifestoSub").value = s.manifestoSub;
-      document.getElementById("cfgLocLine1").value = s.locLine1;
-      document.getElementById("cfgLocLine2").value = s.locLine2;
-      document.getElementById("cfgTiktok").value = s.tiktok;
-      document.getElementById("cfgInstagram").value = s.instagram;
+      const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+      set("cfgWhatsappNumber", s.whatsappNumber);
+      set("cfgShippingTitle", s.shippingTitle);
+      set("cfgShippingDesc", s.shippingDesc);
+      set("cfgWholesaleTitle", s.wholesaleTitle);
+      set("cfgWholesaleDesc", s.wholesaleDesc);
+      set("cfgMainQuote", s.mainQuote);
+      set("cfgManifestoSub", s.manifestoSub);
+      set("cfgLocLine1", s.locLine1);
+      set("cfgLocLine2", s.locLine2);
+      set("cfgTiktok", s.tiktok);
+      set("cfgInstagram", s.instagram);
     }
 
-    document.getElementById("storeSettingsForm").addEventListener("submit", async (e) => {
+    async function handleSettingsSubmit(e) {
       e.preventDefault();
-      storeState.settings = {
-        whatsappNumber: document.getElementById("cfgWhatsappNumber").value.trim(),
-        shippingTitle: document.getElementById("cfgShippingTitle").value.trim(),
-        shippingDesc: document.getElementById("cfgShippingDesc").value.trim(),
-        wholesaleTitle: document.getElementById("cfgWholesaleTitle").value.trim(),
-        wholesaleDesc: document.getElementById("cfgWholesaleDesc").value.trim(),
-        mainQuote: document.getElementById("cfgMainQuote").value.trim(),
-        manifestoSub: document.getElementById("cfgManifestoSub").value.trim(),
-        locLine1: document.getElementById("cfgLocLine1").value.trim(),
-        locLine2: document.getElementById("cfgLocLine2").value.trim(),
-        tiktok: document.getElementById("cfgTiktok").value.trim(),
-        instagram: document.getElementById("cfgInstagram").value.trim()
-      };
-      applyStoreTexts();
-      await persistStoreState();
-    });
+      if (ui.savingSettings) return;
+      const val = (id) => String(($(id) || {}).value || "").trim();
+      const phone = digitsOnly(val("cfgWhatsappNumber"));
+      if (phone.length < 8 || phone.length > 15 || phone.startsWith("0")) {
+        showToast("⚠ Número de WhatsApp inválido: solo dígitos con código de país, sin 0 inicial (8 a 15 dígitos). Ej: 584121234567", { error: true });
+        return;
+      }
+      const settings = normalizeSettings({
+        whatsappNumber: phone,
+        shippingTitle: val("cfgShippingTitle"), shippingDesc: val("cfgShippingDesc"),
+        wholesaleTitle: val("cfgWholesaleTitle"), wholesaleDesc: val("cfgWholesaleDesc"),
+        mainQuote: val("cfgMainQuote"), manifestoSub: val("cfgManifestoSub"),
+        locLine1: val("cfgLocLine1"), locLine2: val("cfgLocLine2"),
+        tiktok: val("cfgTiktok"), instagram: val("cfgInstagram")
+      });
+      const btn = e.target.querySelector("button[type='submit']");
+      ui.savingSettings = true;
+      setButtonBusy(btn, true);
+      try {
+        await repo.saveSettings(settings);
+        ui.settingsDirty = false;
+        populateSettingsForm();
+        showToast(app.mode === "cloud" ? "✓ Guardado y sincronizado en la nube" : "✓ Guardado en este navegador (Conecta Firebase para nube)");
+      } catch (err) {
+        showToast(`⚠ No se guardó la configuración: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.savingSettings = false;
+        setButtonBusy(btn, false);
+      }
+    }
 
-    document.getElementById("resetDefaultStoreBtn").addEventListener("click", async () => {
-      if (confirm("¿Restaurar todo el catálogo y textos a los valores iniciales?")) {
-        storeState = cloneDefaultState();
-        refreshAllViews();
+    async function handleResetDefaults(e) {
+      if (ui.resetting) return;
+      if (!confirm("¿Restaurar todo el catálogo y textos a los valores iniciales?")) return;
+      const btn = e.currentTarget;
+      ui.resetting = true;
+      setButtonBusy(btn, true);
+      try {
+        await repo.resetAll();
+        ui.settingsDirty = false;
         populateSettingsForm();
         resetProductForm();
-        await persistStoreState();
-      }
-    });
-
-    function refreshAllViews() {
-      applyStoreTexts();
-      updateBrandDropdown();
-      renderProducts();
-      if (isAdminRoute() && sessionStorage.getItem(ADMIN_SESSION_KEY) === "true") {
-        renderAdminStockList();
+        showToast("✓ Valores originales restaurados");
+      } catch (err) {
+        showToast(`⚠ No se restauró: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.resetting = false;
+        setButtonBusy(btn, false);
       }
     }
 
-    /* =========================================================================
-       9. EVENTOS DE FILTRO Y SCROLL
-       ========================================================================= */
-    tabs.forEach(btn => {
-      btn.addEventListener("click", () => {
-        tabs.forEach(b => b.classList.remove("active"));
+    /* 11. SINCRONIZACIÓN DE VISTAS =========================================== */
+    function safeRun(fn, label) {
+      try { fn(); } catch (err) { log.error("render", `Fallo renderizando ${label}`, err); }
+    }
+
+    function refreshAllViews() {
+      safeRun(applyStoreTexts, "textos");
+      safeRun(updateBrandDropdown, "marcas");
+      safeRun(renderProducts, "catálogo");
+      if (isAdminVisible()) safeRun(renderAdminStockList, "listado admin");
+      safeRun(syncOpenModal, "modal");
+    }
+
+    function onStateChanged(reason) {
+      if (app.mode !== "local") saveCache();
+      refreshAllViews();
+      if (isAdminVisible() && !ui.settingsDirty && (reason === "settings" || reason === "reset")) safeRun(populateSettingsForm, "configuración");
+      if (!getEditingId() && !ui.productFormDirty && !ui.savingProduct) {
+        const idInput = $("prodId");
+        if (idInput && (!idInput.value || findProduct(idInput.value))) idInput.value = nextProductId();
+      }
+    }
+
+    /* 12. EVENTOS (SE ENLAZAN UNA SOLA VEZ) ================================== */
+    function bindStaticUI() {
+      // Catálogo: categorías, marca y búsqueda
+      const tabs = document.querySelectorAll("#categoryTabs .tab-btn");
+      tabs.forEach((btn) => btn.addEventListener("click", () => {
+        tabs.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        currentCategory = btn.dataset.cat;
-        renderProducts();
+        currentCategory = btn.dataset.cat || "all";
+        safeRun(renderProducts, "catálogo");
+      }));
+      on("brandFilter", "change", () => safeRun(renderProducts, "catálogo"));
+      let searchTimer;
+      on("searchInput", "input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => safeRun(renderProducts, "catálogo"), 120);
       });
-    });
+      on("productGrid", "click", (e) => {
+        const card = e.target.closest(".product-card");
+        if (!card) return;
+        const item = getPublicVisibleProducts().find((p) => p.id === card.dataset.id);
+        if (item) openProductModal(item);
+      });
 
-    brandFilter.addEventListener("change", renderProducts);
-    searchInput.addEventListener("input", renderProducts);
+      // Modal y galería (delegación: sobrevive a cada re-render)
+      on("modalClose", "click", closeModal);
+      on("productModal", "click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+      on("modalBody", "click", (e) => {
+        const t = e.target;
+        const sizeBtn = t.closest("[data-pick-size]");
+        if (sizeBtn) { modalGalleryState.selectedSize = sizeBtn.dataset.pickSize; renderModalContent(); return; }
+        if (t.closest("#galPrevBtn")) { stepGallery(-1); return; }
+        if (t.closest("#galNextBtn")) { stepGallery(1); return; }
+        const thumb = t.closest("[data-thumb-idx]");
+        if (thumb) { modalGalleryState.photoIndex = Number(thumb.dataset.thumbIdx) || 0; renderModalContent(); }
+      });
+      let touchX = null, touchY = null;
+      on("modalBody", "touchstart", (e) => {
+        if (!e.target.closest("#galleryStage") || !e.changedTouches.length) { touchX = null; return; }
+        touchX = e.changedTouches[0].clientX;
+        touchY = e.changedTouches[0].clientY;
+      }, { passive: true });
+      on("modalBody", "touchend", (e) => {
+        if (touchX === null || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        const dy = e.changedTouches[0].clientY - touchY;
+        touchX = null;
+        if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) stepGallery(dx < 0 ? 1 : -1);
+      }, { passive: true });
+      document.addEventListener("keydown", (e) => {
+        if (!isModalOpen()) return;
+        if (e.key === "Escape") { closeModal(); return; }
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+        if (e.key === "ArrowLeft") stepGallery(-1);
+        if (e.key === "ArrowRight") stepGallery(1);
+      });
 
-    window.addEventListener("scroll", () => {
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
-      scrollProgress.style.width = `${pct}%`;
-    }, { passive: true });
+      // Enrutador
+      window.addEventListener("hashchange", syncRouteViews);
+      window.addEventListener("popstate", syncRouteViews);
 
-    /* =========================================================================
-       10. INICIALIZACIÓN DE LA APLICACIÓN
-       ========================================================================= */
-    (async function bootApp() {
-      initCloudBackend();
-      storeState = await loadInitialStoreState();
-      applyStoreTexts();
-      updateBrandDropdown();
-      renderProducts();
+      // Login / logout
+      on("adminLoginForm", "submit", (e) => {
+        e.preventDefault();
+        const input = $("adminPinInput"), errorEl = $("adminLoginError");
+        const now = Date.now();
+        if (now < ui.loginLockedUntil) {
+          showToast(`⚠ Demasiados intentos. Espera ${Math.ceil((ui.loginLockedUntil - now) / 1000)} s`, { error: true });
+          return;
+        }
+        const entered = String((input && input.value) || "").trim();
+        if (entered && entered === APP_CONFIG.ADMIN_ACCESS_PIN) {
+          ui.loginFails = 0;
+          storageSet("sessionStorage", ADMIN_SESSION_KEY, "true");
+          if (errorEl) errorEl.style.display = "none";
+          if (input) input.value = "";
+          log.info("admin", "Sesión iniciada");
+          syncRouteViews();
+          showToast("✓ Sesión de administrador iniciada");
+        } else {
+          ui.loginFails++;
+          if (errorEl) errorEl.style.display = "block";
+          if (ui.loginFails >= 5) { ui.loginLockedUntil = now + 30000; ui.loginFails = 0; }
+          log.warn("admin", "Clave incorrecta");
+        }
+      });
+      on("adminLogoutBtn", "click", () => {
+        storageRemove("sessionStorage", ADMIN_SESSION_KEY);
+        resetProductForm();
+        ui.settingsDirty = false;
+        log.info("admin", "Sesión cerrada");
+        syncRouteViews();
+        showToast("Sesión cerrada");
+      });
+      on("backToCatalogFromLogin", "click", (e) => { e.preventDefault(); navigateToPublic(); });
+      on("exitAdminToPublicBtn", "click", (e) => { e.preventDefault(); navigateToPublic(); });
+
+      // Pestañas internas del admin
+      const adminTabs = document.querySelectorAll("[data-admin-tab]");
+      adminTabs.forEach((btn) => btn.addEventListener("click", () => {
+        adminTabs.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const target = btn.dataset.adminTab;
+        if ($("adminTabStock")) $("adminTabStock").style.display = target === "stock" ? "grid" : "none";
+        if ($("adminTabSettings")) $("adminTabSettings").style.display = target === "settings" ? "block" : "none";
+      }));
+
+      // Constructor de fotos (delegación)
+      on("photoBuilderList", "input", (e) => {
+        const t = e.target;
+        if (t.dataset.photoUrl !== undefined) {
+          const ph = draftPhotos[Number(t.dataset.photoUrl)];
+          if (ph) ph.url = t.value.trim();
+        } else if (t.dataset.photoLabel !== undefined) {
+          const ph = draftPhotos[Number(t.dataset.photoLabel)];
+          if (ph) ph.label = t.value;
+        }
+        ui.productFormDirty = true;
+      });
+      on("photoBuilderList", "click", (e) => {
+        const btn = e.target.closest("[data-remove-photo]");
+        if (!btn) return;
+        draftPhotos.splice(Number(btn.dataset.removePhoto), 1);
+        ui.productFormDirty = true;
+        renderPhotoBuilder();
+      });
+      on("addPhotoUrlRowBtn", "click", () => {
+        draftPhotos.push({ url: "", label: `Vista ${draftPhotos.length + 1}` });
+        renderPhotoBuilder();
+      });
+      on("triggerUploadBtn", "click", () => {
+        if (ui.processingPhotos) return;
+        const f = $("uploadPhotoFiles");
+        if (f) f.click();
+      });
+      on("uploadPhotoFiles", "change", handlePhotoFiles);
+
+      // Formularios admin
+      on("productAdminForm", "input", () => { ui.productFormDirty = true; });
+      on("productAdminForm", "submit", handleProductSubmit);
+      on("cancelEditBtn", "click", resetProductForm);
+      on("adminStockList", "change", (e) => {
+        const sel = e.target.closest("[data-quick-status]");
+        if (sel) handleQuickStatus(sel);
+      });
+      on("adminStockList", "click", (e) => {
+        const edit = e.target.closest("[data-edit-idx]");
+        if (edit) { loadProductIntoForm(edit.dataset.editIdx); return; }
+        const del = e.target.closest("[data-del-idx]");
+        if (del) handleDelete(del.dataset.delIdx);
+      });
+      on("storeSettingsForm", "input", () => { ui.settingsDirty = true; });
+      on("storeSettingsForm", "submit", handleSettingsSubmit);
+      on("resetDefaultStoreBtn", "click", handleResetDefaults);
+
+      // Barra de progreso de scroll
+      let ticking = false;
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          const bar = $("scrollProgress");
+          if (!bar) return;
+          const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+          bar.style.width = `${docHeight > 0 ? (window.scrollY / docHeight) * 100 : 0}%`;
+        });
+      }, { passive: true });
+
+      // Red
+      window.addEventListener("offline", () => { if (app.mode === "cloud") setCloudStatus(false, "Sin conexión nube · Usando caché local"); });
+      window.addEventListener("online", () => {
+        if (app.mode === "cloud" && !app.schemaReady && !app.legacyReadOnly) { app.schemaRetries = 0; ensureSchemaWithRetry(); }
+      });
+      window.addEventListener("unhandledrejection", (e) => log.error("global", "Promesa rechazada sin capturar", e.reason));
+      window.addEventListener("error", (e) => log.error("global", "Error no capturado", e.error || e.message));
+    }
+
+    /* 13. ARRANQUE DETERMINISTA ============================================== */
+    async function bootApp() {
+      log.info("boot", "Iniciando aplicación");
+      bindStaticUI();
+
+      const configured = isFirebaseConfigured();
+      const cached = loadCache();
+      if (cached) storeState = cached;
+      else if (!configured) storeState = normalizeStoreState(cloneDefaultState());
+      app.loading = configured && !cached;
+
+      refreshAllViews();
       resetProductForm();
       syncRouteViews();
-    })();
+
+      if (!configured) {
+        app.mode = "local";
+        app.loading = false;
+        setCloudStatus(false, "Modo Local (Configura Firebase en APP_CONFIG)");
+        refreshAllViews();
+        return;
+      }
+      if (!initFirebase()) {
+        app.mode = "offline";
+        app.loading = false;
+        setCloudStatus(false, "Error de configuración Firebase");
+        refreshAllViews();
+        return;
+      }
+      app.mode = "cloud";
+      setCloudStatus(false, "Conectando...");
+      setTimeout(() => { if (app.loading) { app.loading = false; log.warn("boot", "La nube no respondió en 12 s"); refreshAllViews(); } }, 12000);
+
+      await ensureSchemaWithRetry();
+      if (app.legacyReadOnly) return;
+      listenSettings();
+      listenProducts();
+    }
+
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootApp);
+    else bootApp();
   </script>
 </body>
 </html>
