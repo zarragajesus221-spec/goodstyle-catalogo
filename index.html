@@ -405,6 +405,34 @@
       display: none;
     }
 
+    /* Barra de desplazamiento visible solo en computadoras (mouse o trackpad); en móvil se sigue deslizando con el dedo */
+    @media (hover: hover) and (pointer: fine) {
+      .category-tabs {
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) var(--surface);
+      }
+
+      .category-tabs::-webkit-scrollbar {
+        display: block;
+        height: 8px;
+      }
+
+      .category-tabs::-webkit-scrollbar-track {
+        background: var(--surface);
+        border: 1px solid var(--border-soft);
+        border-radius: 999px;
+      }
+
+      .category-tabs::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 999px;
+      }
+
+      .category-tabs::-webkit-scrollbar-thumb:hover {
+        background: var(--accent);
+      }
+    }
+
     .tab-btn {
       background: #ffffff;
       border: 1.5px solid var(--border);
@@ -2273,7 +2301,7 @@
               <label>Fotos del Drop (Compresión Automática WebP · Máx. 1400px · Calidad 0.82)</label>
 
               <div class="compressor-dropzone">
-                <input type="file" id="uploadPhotoFiles" accept="image/*,.heic,.heif" multiple style="display: none;" />
+                <input type="file" id="uploadPhotoFiles" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,.heif" multiple style="display: none;" />
                 <button type="button" id="triggerUploadBtn" class="btn-outline" style="padding: 0.55rem 1rem; font-size: 0.78rem;">
                   + Seleccionar y Optimizar Fotos
                 </button>
@@ -2475,25 +2503,23 @@
     function describeFirestoreError(err) {
       const code = String((err && err.code) || "").replace(/^firestore\//, "");
       const raw = errMsg(err);
-      if (code === "timeout") {
-        return "El servidor no confirmó la operación a tiempo (¿sin conexión?). NO se marcó como guardado; si vuelve la conexión se sincronizará sola, revisa el listado";
-      }
       const map = {
-        "permission-denied": "Permiso denegado por las reglas de seguridad de Firestore",
-        "unauthenticated": "Firestore exige autenticación para esta operación",
-        "unavailable": "Sin conexión con Firestore (red caída o bloqueada)",
-        "deadline-exceeded": "Firestore tardó demasiado en responder",
-        "resource-exhausted": "Cuota de Firestore agotada o documento demasiado grande",
-        "invalid-argument": /maximum|exceed|too large/i.test(raw) ? "El documento supera el límite de 1 MiB de Firestore" : `Datos inválidos para Firestore (${raw})`,
-        "not-found": "El documento ya no existe en la nube",
-        "failed-precondition": `Firestore rechazó la operación (${raw})`,
+        "timeout": "no se pudo confirmar el guardado (revisa tu internet). Si vuelve la conexión se sincroniza solo; revisa el listado",
+        "permission-denied": "no hay permiso para guardar en este momento",
+        "unauthenticated": "no hay permiso para guardar en este momento",
+        "unavailable": "sin conexión a internet",
+        "deadline-exceeded": "el servidor tardó demasiado en responder",
+        "resource-exhausted": "se alcanzó el límite del servicio; inténtalo más tarde",
+        "invalid-argument": /maximum|exceed|too large/i.test(raw) ? "el drop pesa demasiado; quita alguna foto" : "hay datos inválidos en el formulario",
+        "not-found": "ese drop ya no existe",
+        "failed-precondition": "el servidor rechazó la operación",
         "doc-too-large": raw
       };
-      const base = map[code] || raw;
-      return code && code !== "doc-too-large" ? `${base} [${code}]` : base;
+      return map[code] || "error inesperado (detalle en la consola)";
     }
 
     function toFsError(err) {
+      log.error("firestore", "Detalle técnico del error", { code: err && err.code, mensaje: errMsg(err) });
       const e = new Error(describeFirestoreError(err));
       e.code = err && err.code;
       return e;
@@ -2923,12 +2949,21 @@
       return Boolean(cfg && cfg.apiKey && cfg.projectId && cfg.appId);
     }
 
-    function setCloudStatus(ok, label) {
+    const CLOUD_STATUS = {
+      connecting: { ok: false, label: "Conectando..." },
+      ok: { ok: true, label: "Funcionando" },
+      local: { ok: true, label: "Funcionando" },
+      offline: { ok: false, label: "Sin conexión" }
+    };
+    let lastStatusLog = "";
+    function setCloudStatus(state, detail) {
+      const st = CLOUD_STATUS[state] || CLOUD_STATUS.offline;
+      const logLine = st.label + (detail ? ` · ${detail}` : "");
+      if (logLine !== lastStatusLog) { lastStatusLog = logLine; log.info("estado", logLine); }
       const dot = $("cloudStatusDot");
       const text = $("cloudStatusText");
-      if (text && text.textContent !== label) log.info("estado", label);
-      if (dot) dot.classList.toggle("cloud-ok", ok);
-      if (text) text.textContent = label;
+      if (dot) dot.classList.toggle("cloud-ok", st.ok);
+      if (text) text.textContent = st.label;
     }
 
     function initFirebase() {
@@ -2970,7 +3005,7 @@
     function assertDocSize(data, label) {
       const bytes = byteLength(JSON.stringify(data)) + 256;
       if (bytes > LIMITS.DOC_SAFE_BYTES) {
-        const e = new Error(`"${label}" pesa ${formatBytes(bytes)} y supera el máximo seguro por documento (${formatBytes(LIMITS.DOC_SAFE_BYTES)}). Quita fotos o vuelve a subirlas con el optimizador.`);
+        const e = new Error(`"${label}" pesa ${formatBytes(bytes)} ; el máximo por drop es ${formatBytes(LIMITS.DOC_SAFE_BYTES)}. Quita alguna foto o vuelve a subirlas con el optimizador`);
         e.code = "doc-too-large";
         throw e;
       }
@@ -3033,7 +3068,7 @@
       } catch (err) {
         log.error("firestore", "No se pudo verificar/crear el esquema en la nube", { code: err && err.code, msg: describeFirestoreError(err) });
         if (err && err.code === "permission-denied") {
-          setCloudStatus(false, "Permiso denegado en Firestore · Usando caché local");
+          setCloudStatus("offline", "permiso denegado por las reglas de Firestore");
           return;
         }
         if (app.legacyReadOnly || app.schemaRetries >= 6) return;
@@ -3047,9 +3082,9 @@
       const msg = describeFirestoreError(err);
       log.error("firestore", `Listener de ${what} detenido`, { code: err && err.code, msg });
       const denied = err && err.code === "permission-denied";
-      setCloudStatus(false, denied ? "Permiso denegado en Firestore · Usando caché local" : "Sin conexión nube · Usando caché local");
+      setCloudStatus("offline", denied ? "permiso denegado por las reglas de Firestore" : `listener de ${what} detenido`);
       if (app.loading) { app.loading = false; refreshAllViews(); }
-      if (isAdminVisible()) showToast(`⚠ Error leyendo ${what} de la nube: ${msg}`, { error: true });
+      if (isAdminVisible()) showToast(`⚠ No se pudieron cargar los datos: ${msg}`, { error: true });
       if (!denied) setTimeout(restart, 15000);
     }
 
@@ -3092,7 +3127,7 @@
         if (!fromCache) app.gotServerProducts = true;
         app.loading = false;
         storeState.products = sortProducts(uniqueProducts(Array.from(next.values())));
-        setCloudStatus(!fromCache, fromCache ? "Sin conexión nube · Usando caché local" : "Sincronizado en Nube (Firestore)");
+        setCloudStatus(fromCache ? "offline" : "ok", fromCache ? "datos desde caché" : "sincronizado con Firestore");
         log.info("firestore", `Drops recibidos (${fromCache ? "caché" : "servidor"})`, { total: next.size, pendientes: pending, corruptos: corrupt });
         onStateChanged("products");
       }, (err) => onListenerError("drops", err, listenProducts));
@@ -3100,9 +3135,9 @@
 
     function assertCanWrite() {
       if (app.mode === "local") return;
-      if (app.mode === "offline") throw new Error("Firebase no pudo iniciarse (SDK bloqueado o configuración inválida). No se guardó nada.");
-      if (app.legacyReadOnly) throw new Error("Firestore rechazó la migración del catálogo (revisa las reglas de seguridad). No se guardó nada.");
-      if (!app.schemaReady) throw new Error("Aún no hay conexión confirmada con la nube. Espera a que el estado diga «Sincronizado» e inténtalo de nuevo.");
+      if (app.mode === "offline") throw new Error("no hay conexión con el servidor. No se guardó nada");
+      if (app.legacyReadOnly) throw new Error("no hay permiso para guardar en este momento. No se guardó nada");
+      if (!app.schemaReady) throw new Error("aún conectando. Espera a que el estado diga «Funcionando» e inténtalo de nuevo");
     }
 
     function applyConfirmedProduct(product, originalId) {
@@ -3241,12 +3276,29 @@
       });
     }
 
-    async function sniffHeic(file) {
+    const FORMAT_NAMES = { jpeg: "JPG", png: "PNG", gif: "GIF", webp: "WebP", bmp: "BMP", avif: "AVIF", heic: "HEIC/HEIF", tiff: "TIFF", ico: "ICO", svg: "SVG" };
+
+    /* Identifica el formato por sus primeros bytes: funciona aunque el archivo llegue sin extensión
+       o con un tipo MIME genérico (frecuente en fotos de WhatsApp, Drive o gestores de archivos de Android) */
+    async function sniffFormat(file) {
       try {
-        const head = new Uint8Array(await readSlice(file, 0, 16));
-        const txt = String.fromCharCode.apply(null, Array.from(head.subarray(4, 12)));
-        return txt.slice(0, 4) === "ftyp" && /^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(txt.slice(4, 8));
-      } catch (e) { return false; }
+        const b = new Uint8Array(await readSlice(file, 0, 32));
+        const ascii = (from, to) => String.fromCharCode.apply(null, Array.from(b.subarray(from, to)));
+        if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return "jpeg";
+        if (b[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
+        if (ascii(0, 4) === "GIF8") return "gif";
+        if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+        if (ascii(0, 2) === "BM") return "bmp";
+        if ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2A) || (b[0] === 0x4D && b[1] === 0x4D && b[3] === 0x2A)) return "tiff";
+        if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return "ico";
+        if (ascii(4, 8) === "ftyp") {
+          const brand = ascii(8, 12);
+          if (/^avi[fs]$/.test(brand)) return "avif";
+          if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(brand)) return "heic";
+        }
+        if (/^\s*(<\?xml|<svg)/i.test(ascii(0, 32))) return "svg";
+      } catch (e) {}
+      return null;
     }
 
     function loadImage(blob, ms) {
@@ -3273,10 +3325,21 @@
     }
 
     async function decodeAnyImage(file) {
-      const heic = isHeicByMeta(file) || (await sniffHeic(file));
+      const sniffed = await sniffFormat(file);
+      log.info("img", `Formato detectado: ${FORMAT_NAMES[sniffed] || "desconocido"} · ${file.name}`, { tipoDeclarado: file.type || "ninguno" });
+      const heic = sniffed === "heic" || (!sniffed && isHeicByMeta(file));
       if (!heic) {
-        if (file.type && !/^image\//i.test(file.type)) throw new Error(`no es una imagen (tipo ${file.type})`);
-        return loadImage(file, LIMITS.DECODE_TIMEOUT);
+        if (!sniffed && file.type && !/^image\//i.test(file.type) && file.type !== "application/octet-stream") {
+          throw new Error(`no es una imagen (tipo ${file.type})`);
+        }
+        try {
+          return await loadImage(file, LIMITS.DECODE_TIMEOUT);
+        } catch (err) {
+          if (sniffed === "tiff") throw new Error("este navegador no abre fotos TIFF; expórtala como JPG o PNG");
+          if (sniffed === "avif") throw new Error("este navegador no abre AVIF; actualízalo o usa JPG/PNG");
+          if (sniffed) throw new Error(`el archivo es ${FORMAT_NAMES[sniffed]} pero está dañado o incompleto`);
+          throw new Error("formato no reconocido o archivo dañado. Admitidos: JPG, PNG, WebP, GIF, BMP, AVIF y HEIC");
+        }
       }
       try {
         const native = await loadImage(file, 12000); // Safari moderno abre HEIC de forma nativa
@@ -3808,7 +3871,7 @@
           renderPhotoBuilder();
           await new Promise((r) => setTimeout(r, 40)); // respiro para el recolector de memoria en móviles
         }
-        skipped.forEach((f) => cards.push(compressionErrorCard(f.name, `límite de ${LIMITS.MAX_PHOTOS} fotos por drop alcanzado (Firestore admite ~1 MiB por documento)`)));
+        skipped.forEach((f) => cards.push(compressionErrorCard(f.name, `límite de ${LIMITS.MAX_PHOTOS} fotos por drop alcanzado`)));
       } finally {
         if (feedback) feedback.innerHTML = cards.join("");
         renderPhotoBuilder();
@@ -3941,10 +4004,10 @@
       const btn = $("saveProductBtn");
       ui.savingProduct = true;
       setButtonBusy(btn, true);
-      if (app.mode === "cloud") showToast(`Guardando ${product.id} en la nube…`, { sticky: true });
+      showToast("Guardando…", { sticky: true });
       try {
         await repo.saveProduct(product, originalId);
-        showToast(app.mode === "cloud" ? "✓ Guardado y sincronizado en la nube" : "✓ Guardado en este navegador (Conecta Firebase para nube)");
+        showToast("✓ Guardado");
         resetProductForm();
       } catch (err) {
         showToast(`⚠ No se guardó ${product.id}: ${errMsg(err)}`, { error: true });
@@ -4029,7 +4092,7 @@
       try {
         await repo.deleteProduct(id);
         if (getEditingId() === id) resetProductForm();
-        showToast(`✓ ${id} eliminado de la nube`);
+        showToast(`✓ ${id} eliminado`);
       } catch (err) {
         showToast(`⚠ No se eliminó ${id}: ${errMsg(err)}`, { error: true });
       } finally {
@@ -4078,7 +4141,7 @@
         await repo.saveSettings(settings);
         ui.settingsDirty = false;
         populateSettingsForm();
-        showToast(app.mode === "cloud" ? "✓ Guardado y sincronizado en la nube" : "✓ Guardado en este navegador (Conecta Firebase para nube)");
+        showToast("✓ Guardado");
       } catch (err) {
         showToast(`⚠ No se guardó la configuración: ${errMsg(err)}`, { error: true });
       } finally {
@@ -4300,7 +4363,7 @@
       }, { passive: true });
 
       // Red
-      window.addEventListener("offline", () => { if (app.mode === "cloud") setCloudStatus(false, "Sin conexión nube · Usando caché local"); });
+      window.addEventListener("offline", () => { if (app.mode === "cloud") setCloudStatus("offline", "navegador sin red"); });
       window.addEventListener("online", () => {
         if (app.mode === "cloud" && !app.schemaReady && !app.legacyReadOnly) { app.schemaRetries = 0; ensureSchemaWithRetry(); }
       });
@@ -4326,19 +4389,19 @@
       if (!configured) {
         app.mode = "local";
         app.loading = false;
-        setCloudStatus(false, "Modo Local (Configura Firebase en APP_CONFIG)");
+        setCloudStatus("local", "Firebase no configurado: datos solo en este navegador");
         refreshAllViews();
         return;
       }
       if (!initFirebase()) {
         app.mode = "offline";
         app.loading = false;
-        setCloudStatus(false, "Error de configuración Firebase");
+        setCloudStatus("offline", "Firebase no pudo iniciarse (SDK bloqueado o configuración inválida)");
         refreshAllViews();
         return;
       }
       app.mode = "cloud";
-      setCloudStatus(false, "Conectando...");
+      setCloudStatus("connecting");
       setTimeout(() => { if (app.loading) { app.loading = false; log.warn("boot", "La nube no respondió en 12 s"); refreshAllViews(); } }, 12000);
 
       await ensureSchemaWithRetry();
