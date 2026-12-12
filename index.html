@@ -494,6 +494,107 @@
       transform: translateY(-1px);
     }
 
+    /* PRONTO EN TIENDA (COMING SOON) */
+    .coming-soon-section {
+      display: none;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0.5rem 1.5rem 2.75rem;
+    }
+
+    .coming-soon-head {
+      border-top: 1.5px solid var(--border);
+      padding-top: 2.25rem;
+      margin-bottom: 1.6rem;
+    }
+
+    .coming-soon-sub {
+      margin-top: 0.6rem;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--muted);
+      max-width: 60ch;
+    }
+
+    .badge.countdown {
+      background: var(--star);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
+    .coming-soon-eta {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .coming-soon-card .btn-whatsapp {
+      margin-top: 0.75rem;
+      padding: 0.7rem 1rem;
+    }
+
+    /* PEDIDO AL MAYOR */
+    .sw-card.wholesale-highlight {
+      cursor: pointer;
+    }
+
+    .sw-card.wholesale-highlight .btn-whatsapp {
+      border-color: #ffffff;
+    }
+
+    .wholesale-modal-card {
+      max-width: 580px;
+    }
+
+    .wholesale-modal-title {
+      font-family: "Archivo Black", sans-serif;
+      font-size: 1.3rem;
+      line-height: 1.15;
+      text-transform: uppercase;
+      margin: 0.45rem 2.6rem 0.45rem 0;
+    }
+
+    .wholesale-modal-sub {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 1.1rem;
+    }
+
+    .field-hint {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .field-error {
+      display: none;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .field-error.show {
+      display: block;
+    }
+
+    .form-field input.invalid,
+    .form-field select.invalid,
+    .form-field textarea.invalid {
+      border-color: var(--accent);
+    }
+
+    .form-field textarea {
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    #wholesaleForm .btn-whatsapp {
+      margin-top: 0.4rem;
+    }
+
     /* PAGINACIÓN DEL CATÁLOGO */
     .catalog-pagination {
       display: none;
@@ -1728,6 +1829,11 @@
       color: #166534;
     }
 
+    .state-pill.coming_soon {
+      background: #fef08a;
+      color: #713f12;
+    }
+
     .state-pill.draft {
       background: #fef9c3;
       color: #854d0e;
@@ -1863,6 +1969,14 @@
 
       .catalog-pagination {
         margin-top: 1.9rem;
+      }
+
+      .coming-soon-section {
+        padding: 0.25rem 1rem 2rem;
+      }
+
+      .coming-soon-head {
+        padding-top: 1.6rem;
       }
 
       .tab-btn {
@@ -2121,6 +2235,16 @@
       <nav class="catalog-pagination" id="catalogPagination" aria-label="Paginación del catálogo"></nav>
     </main>
 
+    <!-- PRONTO EN TIENDA / COMING SOON (solo visible si hay prendas por llegar) -->
+    <section id="comingSoonSection" class="coming-soon-section" aria-label="Pronto en tienda">
+      <div class="coming-soon-head">
+        <span class="eyebrow">★ Próximamente</span>
+        <h2 class="catalog-title">Pronto en <span>tienda</span></h2>
+        <p class="coming-soon-sub">Reserva tu pieza antes de que llegue. Cuando el cronómetro marca cero, pasa al catálogo.</p>
+      </div>
+      <div class="product-grid" id="comingSoonGrid"></div>
+    </section>
+
     <!-- ENVÍOS NACIONALES Y MAYORISTAS (ZOOM Y MRW) -->
     <section id="envios-mayor" class="shipping-wholesale-section">
       <div class="shipping-wholesale-grid">
@@ -2138,7 +2262,7 @@
           </div>
         </div>
 
-        <div class="sw-card wholesale-highlight">
+        <div class="sw-card wholesale-highlight" data-open-wholesale>
           <div class="sw-top">
             <span class="sw-pill">★ Mayoristas</span>
           </div>
@@ -2150,6 +2274,7 @@
             <span class="courier-badge"><span class="courier-dot-zoom"></span> ZOOM</span>
             <span class="courier-badge"><span class="courier-dot-mrw"></span> MRW</span>
           </div>
+          <button type="button" class="btn-whatsapp" data-open-wholesale>Hacer pedido al mayor ↗</button>
         </div>
       </div>
     </section>
@@ -2182,6 +2307,7 @@
             PISO 1, LOCAL 32
           </div>
           <p style="margin-top: 0.75rem;">Visítanos directamente en tienda para probarte tus piezas favoritas.</p>
+          <a href="https://maps.app.goo.gl/Q4jE8cCvr8RyDzp57" target="_blank" rel="noopener noreferrer" class="btn-outline how-to-get-btn" id="howToGetBtn" style="margin-top: 0.9rem;">Cómo llegar</a>
         </div>
 
         <div class="footer-col">
@@ -2214,6 +2340,74 @@
     <div class="modal-card" role="dialog" aria-modal="true">
       <button class="modal-close" id="modalClose" aria-label="Cerrar">✕</button>
       <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MODAL PEDIDO AL MAYOR (ZOOM / MRW → WHATSAPP)
+       ======================================================================= -->
+  <div class="modal-backdrop" id="wholesaleModal" aria-hidden="true">
+    <div class="modal-card wholesale-modal-card" role="dialog" aria-modal="true" aria-labelledby="wholesaleModalTitle">
+      <button type="button" class="modal-close" id="wholesaleClose" aria-label="Cerrar">✕</button>
+      <span class="eyebrow">★ Pedidos al mayor</span>
+      <h3 class="wholesale-modal-title" id="wholesaleModalTitle">Pedido al mayor · Zoom y MRW</h3>
+      <p class="wholesale-modal-sub">Completa tus datos y se abrirá WhatsApp con el resumen listo para enviar.</p>
+
+      <form id="wholesaleForm" novalidate>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="wsName">Nombre y apellido</label>
+            <input type="text" id="wsName" placeholder="Ej: María Pérez" maxlength="60" autocomplete="name" />
+            <small class="field-error" data-error-for="wsName"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="wsCedula">Cédula (venezolana)</label>
+            <input type="text" id="wsCedula" placeholder="V-00000000" maxlength="14" autocomplete="off" />
+            <small class="field-error" data-error-for="wsCedula"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="wsPhone">Número de teléfono</label>
+            <input type="tel" id="wsPhone" placeholder="04120000000" maxlength="18" inputmode="tel" autocomplete="tel" />
+            <small class="field-error" data-error-for="wsPhone"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="wsAgency">Agencia de envío</label>
+            <select id="wsAgency">
+              <option value="">Selecciona…</option>
+              <option value="Zoom">Zoom</option>
+              <option value="MRW">MRW</option>
+            </select>
+            <small class="field-error" data-error-for="wsAgency"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="wsDelivery">¿Cómo desea la entrega?</label>
+            <select id="wsDelivery">
+              <option value="">Selecciona…</option>
+              <option value="Envío a puerta">Envío a puerta</option>
+              <option value="Retiro en agencia">Retiro en agencia</option>
+            </select>
+            <small class="field-error" data-error-for="wsDelivery"></small>
+          </div>
+
+          <div class="form-field full">
+            <label for="wsLocation" id="wsLocationLabel">Ubicación exacta</label>
+            <textarea id="wsLocation" rows="3" maxlength="250"></textarea>
+            <p class="field-hint" id="wsLocationHint"></p>
+            <small class="field-error" data-error-for="wsLocation"></small>
+          </div>
+
+          <div class="form-field full">
+            <label for="wsDetail">Detalle o cantidad aproximada de piezas (opcional)</label>
+            <textarea id="wsDetail" rows="2" maxlength="300" placeholder="Ej: 24 franelas y 12 gorras para cotizar"></textarea>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-whatsapp" id="wholesaleSubmit">Enviar pedido por WhatsApp ↗</button>
+      </form>
     </div>
   </div>
 
@@ -2277,7 +2471,7 @@
       <!-- PESTAÑAS INTERNAS DEL PANEL ADMIN -->
       <div class="admin-tabs">
         <button type="button" class="tab-btn active" data-admin-tab="stock">1. Drops e Inventario</button>
-        <button type="button" class="tab-btn" data-admin-tab="settings">2. WhatsApp, Frases y Contacto</button>
+        <button type="button" class="tab-btn" data-admin-tab="settings">2. Contacto, frases y ubicación</button>
       </div>
 
       <!-- TAB 1: GESTIÓN DE DROPS + COMPRESOR WEBP -->
@@ -2299,7 +2493,14 @@
                   <option value="published">Published (Visible en catálogo)</option>
                   <option value="draft">Draft (Borrador oculto)</option>
                   <option value="sold_out">Sold Out (Visible como Agotado)</option>
+                  <option value="coming_soon">Coming Soon (Pronto en tienda)</option>
                 </select>
+              </div>
+
+              <div class="form-field full" id="prodArrivalField" style="display: none;">
+                <label for="prodArrival">Fecha y hora de llegada</label>
+                <input type="datetime-local" id="prodArrival" />
+                <p class="field-hint">Al llegar a esa hora pasa solo al catálogo como Published, en su categoría.</p>
               </div>
 
               <div class="form-field">
@@ -2541,8 +2742,8 @@
       READ_TIMEOUT: 15000,
       BATCH_OPS: 400
     };
-    const VALID_STATUSES = ["published", "draft", "sold_out"];
-    const STATUS_LABELS = { published: "Published", draft: "Draft", sold_out: "Sold Out" };
+    const VALID_STATUSES = ["published", "draft", "sold_out", "coming_soon"];
+    const STATUS_LABELS = { published: "Published", draft: "Draft", sold_out: "Sold Out", coming_soon: "Coming Soon" };
     const DEFAULT_CATEGORY = "bermudas";
 
     /* 2. LOGS Y UTILIDADES BASE ============================================== */
@@ -3011,6 +3212,7 @@
       const rawSizes = Array.isArray(raw.sizes) ? raw.sizes : typeof raw.sizes === "string" ? raw.sizes.split(",") : [];
       const sizes = rawSizes.map((s) => clip(s, 24)).filter(Boolean).slice(0, 30);
       const createdAt = Number(raw.createdAt);
+      const arrivalAt = Number(raw.arrivalAt);
       return {
         id,
         status: VALID_STATUSES.includes(raw.status) ? raw.status : "published",
@@ -3018,12 +3220,13 @@
         brand: clip(raw.brand, 60) || "Good Style",
         category: clip(raw.category, 60) || DEFAULT_CATEGORY,
         featured: Boolean(raw.featured),
-        price: clip(raw.price, 30) || "$0",
+        price: clip(raw.price, 30),
         badge: clip(raw.badge, 40) || "En stock",
         scarce: Boolean(raw.scarce),
         sizes: sizes.length ? sizes : ["Única"],
         photos: photos.length ? photos : [{ url: "", label: "Vista Principal" }],
         createdAt: Number.isFinite(createdAt) ? createdAt : 0,
+        arrivalAt: Number.isFinite(arrivalAt) && arrivalAt > 0 ? arrivalAt : 0,
         updatedAt: clip(raw.updatedAt, 40)
       };
     }
@@ -3082,7 +3285,7 @@
     const ui = {
       savingProduct: false, savingSettings: false, resetting: false, processingPhotos: false,
       busyIds: new Set(), productFormDirty: false, settingsDirty: false,
-      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false
+      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false, adminListLimit: 40, savingWholesale: false
     };
 
     function cachePayload(state) {
@@ -3191,6 +3394,7 @@
         featured: Boolean(p.featured), price: p.price, badge: p.badge, scarce: Boolean(p.scarce),
         sizes: p.sizes.slice(), photos: p.photos.map((ph) => ({ url: ph.url, label: ph.label })),
         createdAt: p.createdAt || Date.now(),
+        arrivalAt: p.arrivalAt || 0,
         updatedAt: p.updatedAt || new Date().toISOString()
       };
     }
@@ -3376,17 +3580,18 @@
       async setStatus(id, status) {
         assertCanWrite();
         const updatedAt = new Date().toISOString();
+        const patch = status === "coming_soon" ? { status, updatedAt } : { status, updatedAt, arrivalAt: 0 };
         if (app.mode === "local") {
-          return commitLocal((s) => { const p = s.products.find((x) => x.id === id); if (p) { p.status = status; p.updatedAt = updatedAt; } });
+          return commitLocal((s) => { const p = s.products.find((x) => x.id === id); if (p) Object.assign(p, patch); });
         }
         try {
-          await withTimeout(col().doc(docIdFor(id)).update({ status, updatedAt }), LIMITS.WRITE_TIMEOUT, `Estado de ${id}`);
+          await withTimeout(col().doc(docIdFor(id)).update(patch), LIMITS.WRITE_TIMEOUT, `Estado de ${id}`);
         } catch (err) {
           log.error("firestore", `Cambio de estado rechazado: ${id}`, { code: err && err.code, msg: errMsg(err) });
           throw toFsError(err);
         }
         const p = storeState.products.find((x) => x.id === id);
-        if (p) applyConfirmedProduct({ ...p, status, updatedAt }, id);
+        if (p) applyConfirmedProduct({ ...p, ...patch }, id);
       },
 
       async deleteProduct(id) {
@@ -3683,6 +3888,7 @@
       if (!publicApp || !adminApp || !loginGate || !workspace) { log.error("router", "Faltan contenedores principales del DOM"); return; }
       if (isAdminRoute()) {
         closeModal();
+        closeWholesale();
         publicApp.classList.add("hidden");
         adminApp.classList.add("active");
         const authed = isAdminAuthed();
@@ -3746,8 +3952,72 @@
       if (igLink) igLink.href = ig ? `https://www.instagram.com/${encodeURIComponent(ig)}` : "https://www.instagram.com/";
     }
 
+    /* ---- PRONTO EN TIENDA: estado efectivo y utilidades de fecha ---------------------------------
+       Un drop "coming_soon" cuya fecha de llegada ya pasó cuenta como Published. Se calcula contra el
+       reloj en cada render, así la transición ocurre sola aunque el admin no tenga el panel abierto. */
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const priceLabel = (item) => item.price || "Consultar";
+
+    function effectiveStatus(p, now) {
+      return p.status === "coming_soon" && p.arrivalAt > 0 && p.arrivalAt <= (now || Date.now()) ? "published" : p.status;
+    }
+
+    let publicCache = { ref: null, next: 0, list: [] };
     function getPublicVisibleProducts() {
-      return storeState.products.filter((item) => item.status === "published" || item.status === "sold_out");
+      const now = Date.now();
+      if (publicCache.ref === storeState.products && (!publicCache.next || now < publicCache.next)) return publicCache.list;
+      let next = 0;
+      const list = storeState.products.filter((p) => {
+        if (p.status === "coming_soon" && p.arrivalAt > now) { next = next ? Math.min(next, p.arrivalAt) : p.arrivalAt; return false; }
+        const st = effectiveStatus(p, now);
+        return st === "published" || st === "sold_out";
+      });
+      publicCache = { ref: storeState.products, next, list };
+      return list;
+    }
+
+    function getComingSoonProducts() {
+      const now = Date.now();
+      return storeState.products.filter((p) => p.status === "coming_soon" && p.arrivalAt > now).sort((a, b) => a.arrivalAt - b.arrivalAt);
+    }
+
+    function formatCountdown(ms) {
+      const t = Math.max(0, Math.floor(ms / 1000));
+      return `${pad2(Math.floor(t / 86400))}d ${pad2(Math.floor((t % 86400) / 3600))}h ${pad2(Math.floor((t % 3600) / 60))}m ${pad2(t % 60)}s`;
+    }
+
+    function formatArrival(ms) {
+      try {
+        return new Date(ms).toLocaleString("es-VE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
+      } catch (e) { return new Date(ms).toLocaleString(); }
+    }
+
+    function toLocalInputValue(ms) {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+
+    function parseLocalInput(v) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(v || ""));
+      if (!m) return 0;
+      const t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0).getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+
+    /* Reloj único: actualiza los cronómetros y, cuando llega la hora de un drop, refresca las vistas */
+    let tickTimer = null;
+    function tickCountdowns() {
+      const now = Date.now();
+      document.querySelectorAll("[data-arrival]").forEach((el) => { el.textContent = formatCountdown(Number(el.dataset.arrival) - now); });
+      if (publicCache.next && now >= publicCache.next) {
+        log.info("pronto", "Llegó la hora de un drop: pasa al catálogo");
+        refreshAllViews();
+      }
+    }
+    function startCountdownTicker() {
+      if (tickTimer) return;
+      tickTimer = setInterval(tickCountdowns, 1000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) tickCountdowns(); });
     }
 
     function updateBrandDropdown() {
@@ -3761,31 +4031,22 @@
       brandFilter.value = uniqueBrands.includes(prev) ? prev : "all";
     }
 
-    function currentFilteredCount() {
+    function getFilteredProducts() {
       const brandVal = ($("brandFilter") || {}).value || "all";
       const query = fold(($("searchInput") || {}).value || "").trim();
-      return getPublicVisibleProducts().filter((item) =>
-        (currentCategory === "all" || item.category === currentCategory) &&
-        (brandVal === "all" || item.brand === brandVal) &&
-        (!query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query)))
-      ).length;
+      return getPublicVisibleProducts().filter((item) => {
+        if (currentCategory !== "all" && item.category !== currentCategory) return false;
+        if (brandVal !== "all" && item.brand !== brandVal) return false;
+        return !query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query));
+      });
     }
 
     function renderProducts() {
       const grid = $("productGrid");
       if (!grid) return;
-      const brandVal = ($("brandFilter") || {}).value || "all";
-      const query = fold(($("searchInput") || {}).value || "").trim();
-      const publicProducts = getPublicVisibleProducts();
+      if (app.loading && getPublicVisibleProducts().length === 0) { grid.innerHTML = ""; renderPagination(0); return; }
 
-      if (app.loading && publicProducts.length === 0) { grid.innerHTML = ""; renderPagination(0); return; }
-
-      const filtered = publicProducts.filter((item) => {
-        const matchesCat = currentCategory === "all" || item.category === currentCategory;
-        const matchesBrand = brandVal === "all" || item.brand === brandVal;
-        const matchesSearch = !query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query));
-        return matchesCat && matchesBrand && matchesSearch;
-      });
+      const filtered = getFilteredProducts();
 
       if (filtered.length === 0) {
         grid.innerHTML = `<p style="color: var(--muted); font-weight: 700; grid-column: 1 / -1; padding: 2rem 0;">No hay piezas disponibles con ese filtro actualmente.</p>`;
@@ -3807,7 +4068,7 @@
         const badgeLabel = isSoldOut ? "Agotado" : escapeHtml(item.badge);
 
         const mediaVisual = coverPhoto && coverPhoto.url
-          ? `<img class="product-photo" src="${escapeHtml(coverPhoto.url)}" alt="${escapeHtml(item.name)}" loading="lazy" />`
+          ? `<img class="product-photo" src="${escapeHtml(coverPhoto.url)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`
           : `<div class="garment-placeholder">
                <div class="garment-icon">${getCategorySVG(item.category)}</div>
                <strong>${escapeHtml(getCategoryLabel(item.category))}</strong>
@@ -3825,7 +4086,7 @@
 
             <div class="product-meta">
               <span class="product-brand">${escapeHtml(item.brand)}</span>
-              <span class="product-price">${escapeHtml(item.price)}</span>
+              <span class="product-price">${escapeHtml(priceLabel(item))}</span>
             </div>
 
             <h3 class="product-title">${escapeHtml(item.name)}</h3>
@@ -3886,7 +4147,7 @@
     }
 
     function goToPage(n) {
-      const total = Math.max(1, Math.ceil(currentFilteredCount() / PAGE_SIZE));
+      const total = Math.max(1, Math.ceil(getFilteredProducts().length / PAGE_SIZE));
       const next = Math.min(Math.max(1, Number(n) || 1), total);
       if (next === currentPage) return;
       currentPage = next;
@@ -3895,20 +4156,208 @@
     }
 
     /* 9. MODAL + GALERÍA MULTIFOTO + WHATSAPP ================================ */
-    function buildWhatsAppOrderLink(item, selectedSize) {
-      const phone = digitsOnly(storeState.settings.whatsappNumber);
-      const message =
-        `¡Hola GOOD STYLE! Vi este producto en su catálogo web y me interesa:\n` +
-        `• Prenda: ${item.name} — ${item.brand}\n` +
-        `• Talla: ${selectedSize}\n` +
-        `• Precio: ${item.price}\n` +
-        `• Ref: ${item.id}\n` +
-        `¿Tienen disponibilidad para coordinar pago y entrega?`;
+    function getWhatsAppNumber() {
+      return digitsOnly(storeState.settings.whatsappNumber);
+    }
+
+    /* Único punto de salida a WhatsApp: pedidos, "Reservar" y mayoristas leen el número guardado en la nube */
+    function buildWhatsAppUrl(message) {
+      const phone = getWhatsAppNumber();
+      const text = encodeURIComponent(message);
       if (phone.length < 8 || phone.length > 15) {
         log.warn("whatsapp", `Número inválido (${phone || "vacío"}); se abre WhatsApp para elegir chat`);
-        return `https://wa.me/?text=${encodeURIComponent(message)}`;
+        return `https://wa.me/?text=${text}`;
       }
-      return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      return `https://wa.me/${phone}?text=${text}`;
+    }
+
+    /* URL directa de la foto principal. Las fotos Base64 (subidas con el optimizador) no tienen enlace público
+       y no caben en un mensaje, así que en ese caso la línea de la foto se omite. */
+    function getShareImageUrl(item) {
+      const first = item && item.photos && item.photos[0];
+      return first && /^https?:\/\/[^\s]+$/i.test(first.url) ? first.url : "";
+    }
+
+    function buildWhatsAppOrderLink(item, selectedSize) {
+      const lines = [
+        "¡Hola GOOD STYLE! Vi este producto en su catálogo web y me interesa:",
+        `• Prenda: ${item.name} — ${item.brand}`,
+        `• Talla: ${selectedSize}`,
+        `• Precio: ${priceLabel(item)}`,
+        `• Ref: ${item.id}`,
+        "¿Tienen disponibilidad para coordinar pago y entrega?"
+      ];
+      const img = getShareImageUrl(item);
+      if (img) lines.push(`• Foto: ${img}`);
+      return buildWhatsAppUrl(lines.join("\n"));
+    }
+
+    function buildReserveLink(item) {
+      const lines = [
+        "¡Hola GOOD STYLE! Quiero reservar esta prenda antes de que llegue:",
+        `• Prenda: ${item.name} — ${item.brand}`,
+        `• Ref: ${item.id}`
+      ];
+      if (item.price) lines.push(`• Precio estimado: ${item.price}`);
+      lines.push(`• Llegada estimada: ${formatArrival(item.arrivalAt)}`, "¿Me la pueden apartar?");
+      const img = getShareImageUrl(item);
+      if (img) lines.push(`• Foto: ${img}`);
+      return buildWhatsAppUrl(lines.join("\n"));
+    }
+
+    function renderComingSoon() {
+      const section = $("comingSoonSection"), grid = $("comingSoonGrid");
+      if (!section || !grid) return;
+      const items = getComingSoonProducts();
+      if (!items.length) { section.style.display = "none"; grid.innerHTML = ""; return; }
+      const now = Date.now();
+      grid.innerHTML = items.map((item, idx) => {
+        const cover = item.photos[0];
+        const media = cover && cover.url
+          ? `<img class="product-photo" src="${escapeHtml(cover.url)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`
+          : `<div class="garment-placeholder">
+               <div class="garment-icon">${getCategorySVG(item.category)}</div>
+               <strong>${escapeHtml(getCategoryLabel(item.category))}</strong>
+               <span>${escapeHtml(item.brand)}</span>
+             </div>`;
+        return `
+          <article class="product-card coming-soon-card" style="animation-delay: ${Math.min(idx * 35, 280)}ms;">
+            <div class="product-media">
+              <span class="badge countdown" data-arrival="${item.arrivalAt}" title="Tiempo que falta para que llegue">${formatCountdown(item.arrivalAt - now)}</span>
+              ${media}
+              <span class="ref-code">${escapeHtml(item.id)}</span>
+            </div>
+            <div class="product-meta">
+              <span class="product-brand">${escapeHtml(item.brand)}</span>
+              ${item.price ? `<span class="product-price">${escapeHtml(item.price)}</span>` : ""}
+            </div>
+            <h3 class="product-title">${escapeHtml(item.name)}</h3>
+            <p class="coming-soon-eta">Llega: ${escapeHtml(formatArrival(item.arrivalAt))}</p>
+            <a href="${escapeHtml(buildReserveLink(item))}" target="_blank" rel="noopener" class="btn-whatsapp">Reservar</a>
+          </article>
+        `;
+      }).join("");
+      section.style.display = "block";
+    }
+
+    /* ---- PEDIDOS AL MAYOR (Zoom / MRW → WhatsApp) ---------------------------------------------- */
+    const isWholesaleOpen = () => Boolean($("wholesaleModal") && $("wholesaleModal").classList.contains("open"));
+
+    function setFieldError(id, msg) {
+      const el = $(id), err = document.querySelector(`[data-error-for="${id}"]`);
+      if (el) { el.classList.toggle("invalid", Boolean(msg)); el.setAttribute("aria-invalid", msg ? "true" : "false"); }
+      if (err) { err.textContent = msg || ""; err.classList.toggle("show", Boolean(msg)); }
+    }
+
+    function updateWholesaleLocationUI() {
+      const delivery = ($("wsDelivery") || {}).value;
+      const agency = ($("wsAgency") || {}).value || "Zoom o MRW";
+      const hint = $("wsLocationHint"), box = $("wsLocation");
+      const door = "Si es envío a puerta: urbanización/sector, calle, número de casa/edificio/apartamento.";
+      const pickup = `Si es retiro en agencia: ciudad y nombre o código de la sucursal de ${agency}.`;
+      if (hint) hint.textContent = delivery === "Envío a puerta" ? door : delivery === "Retiro en agencia" ? pickup : `${door} ${pickup}`;
+      if (box) box.placeholder = delivery === "Retiro en agencia" ? "Ej: Valencia, sucursal Centro Sambil (código 123)" : delivery === "Envío a puerta" ? "Ej: Urb. Los Samanes, calle 4, casa 12" : "Primero elige cómo deseas la entrega";
+    }
+
+    function openWholesale() {
+      const m = $("wholesaleModal");
+      if (!m) return;
+      updateWholesaleLocationUI();
+      m.classList.add("open");
+      m.setAttribute("aria-hidden", "false");
+      const first = $("wsName");
+      if (first && !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches)) setTimeout(() => first.focus({ preventScroll: true }), 120);
+    }
+
+    function closeWholesale() {
+      const m = $("wholesaleModal");
+      if (!m) return;
+      m.classList.remove("open");
+      m.setAttribute("aria-hidden", "true");
+    }
+
+    function normalizeCedula(v) {
+      const raw = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const m = /^([VE])?(\d{6,9})$/.exec(raw);
+      return m ? `${m[1] || "V"}-${m[2]}` : null;
+    }
+
+    function normalizePhoneVE(v) {
+      let d = digitsOnly(v);
+      if (d.startsWith("0058")) d = d.slice(4);
+      else if (d.startsWith("58") && d.length >= 12) d = d.slice(2);
+      if (d.length === 10 && !d.startsWith("0")) d = "0" + d;
+      return /^0(4(12|14|16|22|24|26)|2\d{2})\d{7}$/.test(d) ? d : null;
+    }
+
+    function validateWholesale() {
+      const get = (id) => String(($(id) || {}).value || "").replace(/\s+/g, " ").trim();
+      const errors = {};
+      const name = get("wsName");
+      const words = name.split(" ").filter(Boolean);
+      if (!/^[\p{L}\p{M}'’.\- ]{3,60}$/u.test(name) || words.length < 2 || words.some((w) => w.length < 2)) errors.wsName = "Escribe tu nombre y apellido (solo letras).";
+      const cedula = normalizeCedula(get("wsCedula"));
+      if (!cedula) errors.wsCedula = "Cédula inválida. Usa el formato V-12345678.";
+      const phone = normalizePhoneVE(get("wsPhone"));
+      if (!phone) errors.wsPhone = "Teléfono inválido. Ejemplo: 04120000000.";
+      const agency = get("wsAgency");
+      if (agency !== "Zoom" && agency !== "MRW") errors.wsAgency = "Elige Zoom o MRW.";
+      const delivery = get("wsDelivery");
+      if (delivery !== "Envío a puerta" && delivery !== "Retiro en agencia") errors.wsDelivery = "Elige cómo deseas la entrega.";
+      const location = get("wsLocation");
+      if (location.length < 8) errors.wsLocation = "Indica la ubicación exacta (mínimo 8 caracteres).";
+      return { errors, data: { name, cedula, phone, agency, delivery, location, detail: get("wsDetail") } };
+    }
+
+    function buildWholesaleMessage(d) {
+      return [
+        "¡Hola GOOD STYLE! Quiero hacer un pedido al mayor.",
+        "",
+        "*Datos del comprador*",
+        `• Nombre y apellido: ${d.name}`,
+        `• Cédula: ${d.cedula}`,
+        `• Teléfono: ${d.phone}`,
+        "",
+        "*Envío*",
+        `• Agencia: ${d.agency}`,
+        `• Entrega: ${d.delivery}`,
+        `• Ubicación exacta: ${d.location}`,
+        "",
+        "*Pedido*",
+        `• Detalle / cantidad aproximada: ${d.detail || "Por definir con ustedes"}`
+      ].join("\n");
+    }
+
+    function openExternal(url) {
+      const a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function handleWholesaleSubmit(e) {
+      e.preventDefault();
+      if (ui.savingWholesale) return;
+      const { errors, data } = validateWholesale();
+      ["wsName", "wsCedula", "wsPhone", "wsAgency", "wsDelivery", "wsLocation"].forEach((id) => setFieldError(id, errors[id]));
+      const firstBad = ["wsName", "wsCedula", "wsPhone", "wsAgency", "wsDelivery", "wsLocation"].find((id) => errors[id]);
+      if (firstBad) {
+        showToast("⚠ Revisa los campos marcados en rojo", { error: true });
+        const el = $(firstBad);
+        if (el) el.focus();
+        return;
+      }
+      ui.savingWholesale = true;
+      setButtonBusy($("wholesaleSubmit"), true);
+      try {
+        openExternal(buildWhatsAppUrl(buildWholesaleMessage(data)));
+        log.info("mayor", "Pedido al mayor enviado a WhatsApp", { agencia: data.agency, entrega: data.delivery });
+        showToast("✓ Abriendo WhatsApp con tu pedido…");
+        closeWholesale();
+      } finally {
+        setTimeout(() => { ui.savingWholesale = false; setButtonBusy($("wholesaleSubmit"), false); }, 800);
+      }
     }
 
     function isModalOpen() {
@@ -3989,7 +4438,7 @@
               ${escapeHtml(item.name)}
             </h3>
             <div style="margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-              <span class="product-price" style="font-size: 1.15rem;">${escapeHtml(item.price)}</span>
+              <span class="product-price" style="font-size: 1.15rem;">${escapeHtml(priceLabel(item))}</span>
               <span class="badge ${isSoldOut ? "sold-out" : (item.scarce ? "scarce" : "")}" style="position: static;">
                 ${isSoldOut ? "Agotado" : escapeHtml(item.badge)}
               </span>
@@ -4320,6 +4769,7 @@
       setText("productFormTitle", "Nuevo Drop / Prenda");
       set("prodId", nextProductId());
       set("prodStatus", "published");
+      set("prodArrival", "");
       set("prodPrice", "");
       set("prodBrand", "");
       set("prodName", "");
@@ -4333,6 +4783,16 @@
       draftPhotos = [{ url: "", label: "Vista Frontal" }];
       ui.productFormDirty = false;
       renderPhotoBuilder();
+      syncStatusFields();
+    }
+
+    /* Muestra el selector de fecha solo en Coming Soon y hace opcional el precio estimado */
+    function syncStatusFields() {
+      const coming = ($("prodStatus") || {}).value === "coming_soon";
+      const field = $("prodArrivalField"), arrival = $("prodArrival"), price = $("prodPrice");
+      if (field) field.style.display = coming ? "" : "none";
+      if (arrival) { arrival.required = coming; arrival.min = toLocalInputValue(Date.now()); }
+      if (price) { price.required = !coming; price.placeholder = coming ? "Precio estimado (opcional)" : "$50"; }
     }
 
     function loadProductIntoForm(id) {
@@ -4342,7 +4802,8 @@
       set("editProductIndex", item.id);
       setText("productFormTitle", `Editando ${item.id}`);
       set("prodId", item.id);
-      set("prodStatus", item.status);
+      set("prodStatus", effectiveStatus(item, Date.now()));
+      set("prodArrival", item.status === "coming_soon" && item.arrivalAt > Date.now() ? toLocalInputValue(item.arrivalAt) : "");
       set("prodPrice", item.price);
       set("prodBrand", item.brand);
       set("prodName", item.name);
@@ -4360,6 +4821,7 @@
       draftPhotos = item.photos.map((ph) => ({ url: ph.url, label: ph.label }));
       ui.productFormDirty = false;
       renderPhotoBuilder();
+      syncStatusFields();
       const form = $("productAdminForm");
       if (form && form.scrollIntoView) form.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -4375,7 +4837,14 @@
       else if (id.length > 40) errors.push("el Código / Ref admite máximo 40 caracteres");
       if (!name) errors.push("el nombre es obligatorio");
       if (!brand) errors.push("la marca es obligatoria");
-      if (!price) errors.push("el precio es obligatorio");
+      const coming = status === "coming_soon";
+      if (!price && !coming) errors.push("el precio es obligatorio");
+      let arrivalAt = 0;
+      if (coming) {
+        arrivalAt = parseLocalInput(val("prodArrival"));
+        if (!arrivalAt) errors.push("indica la fecha y hora de llegada");
+        else if (arrivalAt <= Date.now()) errors.push("la fecha de llegada ya pasó; elige una futura o cambia el estado a Published");
+      }
       if (!categoryOptionExists(category)) errors.push("selecciona una categoría válida");
       if (!VALID_STATUSES.includes(status)) errors.push("estado de publicación inválido");
 
@@ -4407,6 +4876,7 @@
         scarce: Boolean(($("prodScarce") || {}).checked),
         photos: photos.length ? photos : [{ url: "", label: "Vista Frontal" }],
         createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(),
+        arrivalAt,
         updatedAt: new Date().toISOString()
       });
     }
@@ -4452,9 +4922,13 @@
       if (!container) return;
       setText("adminStockCount", String(storeState.products.length));
 
-      container.innerHTML = storeState.products.map((item) => {
+      const now = Date.now();
+      const shown = storeState.products.slice(0, ui.adminListLimit);
+      const remaining = storeState.products.length - shown.length;
+      container.innerHTML = shown.map((item) => {
+        const eff = effectiveStatus(item, now);
         const thumb = item.photos[0] && item.photos[0].url
-          ? `<img src="${escapeHtml(item.photos[0].url)}" alt="${escapeHtml(item.name)}" />`
+          ? `<img src="${escapeHtml(item.photos[0].url)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`
           : escapeHtml(item.id);
         const busy = ui.busyIds.has(item.id) ? "disabled" : "";
 
@@ -4467,37 +4941,46 @@
                   <span style="font-size: 0.72rem; font-weight: 800; color: var(--accent); text-transform: uppercase;">
                     ${escapeHtml(item.brand)} · ${escapeHtml(item.id)}
                   </span>
-                  <span class="state-pill ${item.status}">${STATUS_LABELS[item.status] || "Published"}</span>
+                  <span class="state-pill ${eff}">${STATUS_LABELS[eff] || "Published"}</span>
                 </div>
                 <div style="font-size: 0.86rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   ${escapeHtml(item.name)}
                 </div>
                 <div style="font-size: 0.8rem; color: var(--muted); font-weight: 700;">
-                  ${escapeHtml(item.price)} · ${item.photos.length} foto(s)
+                  ${escapeHtml(priceLabel(item))} · ${item.photos.length} foto(s)${item.status === "coming_soon" && item.arrivalAt > now ? ` · Llega ${escapeHtml(formatArrival(item.arrivalAt))}` : ""}
                 </div>
               </div>
             </div>
 
             <div class="admin-row-actions">
               <select class="btn-mini" data-quick-status="${escapeHtml(item.id)}" title="Cambiar estado" ${busy}>
-                <option value="published" ${item.status === "published" ? "selected" : ""}>Published</option>
-                <option value="draft" ${item.status === "draft" ? "selected" : ""}>Draft</option>
-                <option value="sold_out" ${item.status === "sold_out" ? "selected" : ""}>Sold Out</option>
+                <option value="published" ${eff === "published" ? "selected" : ""}>Published</option>
+                <option value="draft" ${eff === "draft" ? "selected" : ""}>Draft</option>
+                <option value="sold_out" ${eff === "sold_out" ? "selected" : ""}>Sold Out</option>
+                <option value="coming_soon" ${eff === "coming_soon" ? "selected" : ""}>Coming Soon</option>
               </select>
               <button type="button" class="btn-mini" data-edit-idx="${escapeHtml(item.id)}">Editar</button>
               <button type="button" class="btn-mini danger" data-del-idx="${escapeHtml(item.id)}" ${busy}>Eliminar</button>
             </div>
           </div>
         `;
-      }).join("");
+      }).join("") + (remaining > 0
+        ? `<div style="display: flex; justify-content: center; padding: 0.6rem 0;"><button type="button" class="btn-mini" data-admin-more>Mostrar más (${remaining} restantes)</button></div>`
+        : "");
     }
 
     async function handleQuickStatus(sel) {
       const id = sel.dataset.quickStatus;
       const item = findProduct(id);
       const next = sel.value;
-      if (!item || ui.busyIds.has(id) || !VALID_STATUSES.includes(next) || item.status === next) return;
-      const prev = item.status;
+      const now = Date.now();
+      const prev = item ? effectiveStatus(item, now) : "";
+      if (!item || ui.busyIds.has(id) || !VALID_STATUSES.includes(next) || prev === next) return;
+      if (next === "coming_soon" && !(item.arrivalAt > now)) {
+        sel.value = prev;
+        showToast("⚠ Para dejarlo en Coming Soon, edítalo y elige una fecha de llegada futura", { error: true });
+        return;
+      }
       ui.busyIds.add(id);
       sel.disabled = true;
       try {
@@ -4612,6 +5095,7 @@
       safeRun(renderCategorySelect, "selector de categorías");
       safeRun(updateBrandDropdown, "marcas");
       safeRun(renderProducts, "catálogo");
+      safeRun(renderComingSoon, "pronto en tienda");
       if (isAdminVisible()) {
         safeRun(renderAdminStockList, "listado admin");
         safeRun(() => renderCategoryManager(false), "gestor de categorías");
@@ -4683,6 +5167,7 @@
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) stepGallery(dx < 0 ? 1 : -1);
       }, { passive: true });
       document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && isWholesaleOpen()) { closeWholesale(); return; }
         if (!isModalOpen()) return;
         if (e.key === "Escape") { closeModal(); return; }
         const tag = (document.activeElement && document.activeElement.tagName) || "";
@@ -4803,7 +5288,8 @@
         const edit = e.target.closest("[data-edit-idx]");
         if (edit) { loadProductIntoForm(edit.dataset.editIdx); return; }
         const del = e.target.closest("[data-del-idx]");
-        if (del) handleDelete(del.dataset.delIdx);
+        if (del) { handleDelete(del.dataset.delIdx); return; }
+        if (e.target.closest("[data-admin-more]")) { ui.adminListLimit += 40; renderAdminStockList(); }
       });
       on("storeSettingsForm", "input", () => { ui.settingsDirty = true; });
       on("storeSettingsForm", "submit", handleSettingsSubmit);
@@ -4818,6 +5304,18 @@
       on("categoryManagerList", "keydown", (e) => {
         const input = e.target.closest("[data-cat-input]");
         if (input && e.key === "Enter") { e.preventDefault(); handleCategoryRename(input.dataset.catInput); }
+      });
+
+      // Estado del drop (Coming Soon) y pedido al mayor
+      on("prodStatus", "change", syncStatusFields);
+      document.addEventListener("click", (e) => { if (e.target.closest("[data-open-wholesale]")) openWholesale(); });
+      on("wholesaleClose", "click", closeWholesale);
+      on("wholesaleModal", "click", (e) => { if (e.target === e.currentTarget) closeWholesale(); });
+      on("wholesaleForm", "submit", handleWholesaleSubmit);
+      on("wholesaleForm", "input", (e) => { if (e.target.id) setFieldError(e.target.id, ""); });
+      on("wholesaleForm", "change", (e) => {
+        if (e.target.id) setFieldError(e.target.id, "");
+        if (e.target.id === "wsDelivery" || e.target.id === "wsAgency") updateWholesaleLocationUI();
       });
 
       // Barra de progreso de scroll
@@ -4849,6 +5347,7 @@
       LEGACY_SESSION_KEYS.forEach((k) => storageRemove("sessionStorage", k));
       if (!expectedAdminHash()) log.error("auth", "APP_CONFIG.ADMIN_PASSWORD_SHA256 inválido: nadie podrá entrar al panel");
       bindStaticUI();
+      startCountdownTicker();
 
       const configured = isFirebaseConfigured();
       const cached = loadCache();
