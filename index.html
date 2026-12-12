@@ -15,20 +15,20 @@
        WhatsApp guarda la vista previa en caché: si cambias la imagen, súbela con otro nombre.
        ======================================================================= -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="GOODSTYLE" />
+  <meta property="og:site_name" content="GOOD STYLE" />
   <meta property="og:title" content="Catálogo Goodstyle" />
   <meta property="og:description" content="Ropa urbana multimarca, calzado, gorras, accesorios y perfumería con stock real. Elige tu talla y pide directo por WhatsApp." />
-  <meta property="og:url" content="https://goodstyle-catalogo.vercel.app/" />
-  <meta property="og:image" content="https://goodstyle-catalogo.vercel.app/portada_share.jpg" />
-  <meta property="og:image:secure_url" content="https://goodstyle-catalogo.vercel.app/portada_share.jpg" />
-  <meta property="og:image:type" content="image/jpg" />
+  <meta property="og:url" content="https://TU-DOMINIO.com/" /><!-- ◀ -->
+  <meta property="og:image" content="https://TU-DOMINIO.com/portada-share.png" /><!-- ◀ -->
+  <meta property="og:image:secure_url" content="https://TU-DOMINIO.com/portada-share.png" /><!-- ◀ -->
+  <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Catálogo Goodstyle — ropa urbana multimarca" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Catálogo Goodstyle" />
   <meta name="twitter:description" content="Ropa urbana multimarca, calzado, gorras, accesorios y perfumería con stock real. Pide directo por WhatsApp." />
-  <meta name="twitter:image" content="https://goodstyle-catalogo.vercel.app/portada_share.jpg" />
+  <meta name="twitter:image" content="https://TU-DOMINIO.com/portada-share.png" /><!-- ◀ -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&family=Permanent+Marker&display=swap" rel="stylesheet">
@@ -492,6 +492,70 @@
       color: #ffffff;
       box-shadow: var(--shadow-xs);
       transform: translateY(-1px);
+    }
+
+    /* PAGINACIÓN DEL CATÁLOGO */
+    .catalog-pagination {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 2.4rem;
+    }
+
+    .pagination-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .page-btn {
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      padding: 0.5rem 0.95rem;
+      min-width: 2.5rem;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), background 0.18s ease, color 0.18s ease;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: var(--surface);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .page-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+      cursor: default;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .page-ellipsis {
+      font-weight: 800;
+      color: var(--muted);
+      padding: 0 0.1rem;
+    }
+
+    .pagination-info {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
     }
 
     /* GRILLA DE PRODUCTOS */
@@ -1791,6 +1855,16 @@
         margin-bottom: 1.25rem;
       }
 
+      .page-btn {
+        padding: 0.45rem 0.8rem;
+        min-width: 2.3rem;
+        font-size: 0.78rem;
+      }
+
+      .catalog-pagination {
+        margin-top: 1.9rem;
+      }
+
       .tab-btn {
         padding: 0.45rem 0.82rem;
         font-size: 0.78rem;
@@ -2042,6 +2116,9 @@
 
       <!-- GRILLA DE PRODUCTOS -->
       <div class="product-grid" id="productGrid"></div>
+
+      <!-- PAGINACIÓN (solo visible cuando hay más de 15 resultados) -->
+      <nav class="catalog-pagination" id="catalogPagination" aria-label="Paginación del catálogo"></nav>
     </main>
 
     <!-- ENVÍOS NACIONALES Y MAYORISTAS (ZOOM Y MRW) -->
@@ -2989,6 +3066,8 @@
     /* 4. ESTADO EN MEMORIA Y CACHÉ LOCAL ===================================== */
     let storeState = { settings: normalizeSettings(null), products: [] };
     let currentCategory = "all";
+    let currentPage = 1;
+    const PAGE_SIZE = 15; // prendas por página en el catálogo público
     let draftPhotos = [];
     let modalGalleryState = { product: null, photoIndex: 0, selectedSize: "" };
 
@@ -3682,6 +3761,16 @@
       brandFilter.value = uniqueBrands.includes(prev) ? prev : "all";
     }
 
+    function currentFilteredCount() {
+      const brandVal = ($("brandFilter") || {}).value || "all";
+      const query = fold(($("searchInput") || {}).value || "").trim();
+      return getPublicVisibleProducts().filter((item) =>
+        (currentCategory === "all" || item.category === currentCategory) &&
+        (brandVal === "all" || item.brand === brandVal) &&
+        (!query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query)))
+      ).length;
+    }
+
     function renderProducts() {
       const grid = $("productGrid");
       if (!grid) return;
@@ -3689,7 +3778,7 @@
       const query = fold(($("searchInput") || {}).value || "").trim();
       const publicProducts = getPublicVisibleProducts();
 
-      if (app.loading && publicProducts.length === 0) { grid.innerHTML = ""; return; }
+      if (app.loading && publicProducts.length === 0) { grid.innerHTML = ""; renderPagination(0); return; }
 
       const filtered = publicProducts.filter((item) => {
         const matchesCat = currentCategory === "all" || item.category === currentCategory;
@@ -3700,10 +3789,16 @@
 
       if (filtered.length === 0) {
         grid.innerHTML = `<p style="color: var(--muted); font-weight: 700; grid-column: 1 / -1; padding: 2rem 0;">No hay piezas disponibles con ese filtro actualmente.</p>`;
+        renderPagination(0);
         return;
       }
 
-      grid.innerHTML = filtered.map((item, idx) => {
+      // Paginación: si el catálogo se actualiza (nube) y la página ya no existe, se ajusta a la última
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      currentPage = Math.min(Math.max(1, currentPage), totalPages);
+      const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+      grid.innerHTML = pageItems.map((item, idx) => {
         const coverPhoto = item.photos[0];
         const totalPhotos = item.photos.length;
         const isSoldOut = item.status === "sold_out";
@@ -3742,6 +3837,61 @@
           </article>
         `;
       }).join("");
+      renderPagination(filtered.length);
+    }
+
+    /* Números visibles: siempre primera, última y vecinas de la actual (con "…" en los saltos) */
+    function pageNumbersToShow(current, total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      const keep = new Set([1, 2, total - 1, total, current - 1, current, current + 1]);
+      if (current <= 3) { keep.add(3); keep.add(4); }
+      if (current >= total - 2) { keep.add(total - 2); keep.add(total - 3); }
+      const nums = Array.from(keep).filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
+      const out = [];
+      nums.forEach((n, i) => { if (i && n - nums[i - 1] > 1) out.push("…"); out.push(n); });
+      return out;
+    }
+
+    function renderPagination(totalItems) {
+      const nav = $("catalogPagination");
+      if (!nav) return;
+      const totalPages = Math.ceil(totalItems / PAGE_SIZE);
+      if (totalPages <= 1) { nav.style.display = "none"; nav.innerHTML = ""; return; }
+      const first = (currentPage - 1) * PAGE_SIZE + 1;
+      const last = Math.min(currentPage * PAGE_SIZE, totalItems);
+      const numbers = pageNumbersToShow(currentPage, totalPages).map((n) => n === "…"
+        ? `<span class="page-ellipsis" aria-hidden="true">…</span>`
+        : `<button type="button" class="page-btn${n === currentPage ? " active" : ""}" data-page="${n}" aria-label="Página ${n}"${n === currentPage ? ' aria-current="page"' : ""}>${n}</button>`
+      ).join("");
+      nav.innerHTML = `
+        <div class="pagination-controls">
+          <button type="button" class="page-btn" data-page="${currentPage - 1}" ${currentPage <= 1 ? "disabled" : ""}>Anterior</button>
+          ${numbers}
+          <button type="button" class="page-btn" data-page="${currentPage + 1}" ${currentPage >= totalPages ? "disabled" : ""}>Siguiente</button>
+        </div>
+        <p class="pagination-info">Página ${currentPage} de ${totalPages} · Mostrando ${first}–${last} de ${totalItems} prendas</p>
+      `;
+      nav.style.display = "flex";
+    }
+
+    function scrollToCatalogTop() {
+      const target = $("catalogo");
+      if (!target) return;
+      const header = document.querySelector("header");
+      const offset = header ? header.getBoundingClientRect().height : 0;
+      const top = Math.max(0, target.getBoundingClientRect().top + (window.pageYOffset || 0) - offset);
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      try { window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" }); }
+      catch (e) { window.scrollTo(0, top); }
+    }
+
+    function goToPage(n) {
+      const total = Math.max(1, Math.ceil(currentFilteredCount() / PAGE_SIZE));
+      const next = Math.min(Math.max(1, Number(n) || 1), total);
+      if (next === currentPage) return;
+      currentPage = next;
+      safeRun(renderProducts, "catálogo");
+      scrollToCatalogTop();
     }
 
     /* 9. MODAL + GALERÍA MULTIFOTO + WHATSAPP ================================ */
@@ -3927,7 +4077,7 @@
       const wrap = $("categoryTabs");
       if (!wrap) return;
       const cats = getCategories();
-      if (currentCategory !== "all" && !cats.some((c) => c.id === currentCategory)) currentCategory = "all";
+      if (currentCategory !== "all" && !cats.some((c) => c.id === currentCategory)) { currentCategory = "all"; currentPage = 1; }
       const sig = JSON.stringify(cats);
       if (sig !== lastTabsSig) {
         const scroll = wrap.scrollLeft;
@@ -4486,14 +4636,19 @@
         const btn = e.target.closest(".tab-btn");
         if (!btn) return;
         currentCategory = btn.dataset.cat || "all";
+        currentPage = 1;
         safeRun(renderCategoryTabs, "pestañas de categorías");
         safeRun(renderProducts, "catálogo");
       });
-      on("brandFilter", "change", () => safeRun(renderProducts, "catálogo"));
+      on("brandFilter", "change", () => { currentPage = 1; safeRun(renderProducts, "catálogo"); });
       let searchTimer;
       on("searchInput", "input", () => {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => safeRun(renderProducts, "catálogo"), 120);
+        searchTimer = setTimeout(() => { currentPage = 1; safeRun(renderProducts, "catálogo"); }, 120);
+      });
+      on("catalogPagination", "click", (e) => {
+        const btn = e.target.closest("[data-page]");
+        if (btn && !btn.disabled) goToPage(btn.dataset.page);
       });
       on("productGrid", "click", (e) => {
         const card = e.target.closest(".product-card");
