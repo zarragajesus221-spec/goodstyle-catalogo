@@ -394,6 +394,7 @@
       display: flex;
       gap: 0.65rem;
       flex-wrap: wrap;
+      position: relative;
     }
 
     .search-input,
@@ -411,7 +412,237 @@
     }
 
     .search-input {
-      min-width: 240px;
+      min-width: 0;
+      width: 13.5rem;
+      padding: 0.55rem 0.8rem;
+    }
+
+    .brand-select {
+      padding: 0.55rem 0.8rem;
+    }
+
+    /* BOTÓN DE COLOR (GOTERO) Y PALETA */
+    .color-btn {
+      position: relative;
+      width: 2.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-xs);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), background 0.2s ease, color 0.2s ease;
+    }
+
+    .color-btn:hover,
+    .color-btn[aria-expanded="true"] {
+      transform: translate(-1px, -1px);
+      box-shadow: var(--shadow-sm);
+      background: var(--star);
+    }
+
+    .color-btn.active {
+      background: var(--star);
+    }
+
+    .color-btn-dot {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      box-shadow: 1px 1px 0 #111111;
+    }
+
+    .color-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 0.6rem);
+      right: 0;
+      z-index: 70;
+      width: min(340px, calc(100vw - 2rem));
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 0.9rem;
+    }
+
+    .color-panel.open {
+      display: block;
+      animation: modalPop 0.22s var(--ease-out);
+    }
+
+    .color-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .color-panel-title {
+      font-family: "Archivo Black", sans-serif;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.5rem 0.3rem;
+    }
+
+    .swatch {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      font-family: inherit;
+      color: var(--text);
+    }
+
+    .swatch-dot {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      box-shadow: 1.5px 1.5px 0 #111111;
+      transition: transform 0.2s var(--ease-out);
+    }
+
+    .swatch-dot.none {
+      background: repeating-linear-gradient(45deg, #ffffff 0 6px, #e5e5e5 6px 12px);
+    }
+
+    .swatch:hover .swatch-dot {
+      transform: translateY(-2px);
+    }
+
+    .swatch.selected .swatch-dot {
+      outline: 3px solid var(--star);
+      outline-offset: 2px;
+      transform: scale(1.06);
+    }
+
+    .swatch-name {
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .swatch.selected .swatch-name {
+      color: var(--accent);
+    }
+
+    .color-pick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem 0.5rem;
+    }
+
+    .color-pick .swatch {
+      min-width: 52px;
+    }
+
+    .color-pick .swatch-dot {
+      width: 30px;
+      height: 30px;
+    }
+
+    /* DESTELLO AL TOCAR UNA PRENDA */
+    .product-card::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border: 3px solid var(--star);
+      border-radius: calc(var(--radius-md) + 4px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .product-card.is-flash::after {
+      animation: cardRing 0.7s var(--ease-out);
+    }
+
+    .product-card.is-flash .product-media::after {
+      background: linear-gradient(120deg, transparent 28%, rgba(255, 255, 255, 0.85) 50%, transparent 72%);
+      animation: cardShine 0.65s var(--ease-out) forwards;
+    }
+
+    .product-card.is-flash .product-photo {
+      animation: photoPop 0.5s var(--ease-out);
+    }
+
+    @keyframes cardRing {
+      0% { opacity: 0; transform: scale(0.97); }
+      25% { opacity: 1; box-shadow: 0 0 22px 4px rgba(250, 204, 21, 0.65); }
+      100% { opacity: 0; transform: scale(1.035); box-shadow: 0 0 22px 4px rgba(250, 204, 21, 0); }
+    }
+
+    @keyframes cardShine {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(100%); }
+    }
+
+    @keyframes photoPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.07); }
+      100% { transform: scale(1.04); }
+    }
+
+    /* CINTAS "AGOTADO" Y "EN CARRITO" SOBRE LA FOTO */
+    .card-ribbon {
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      top: 50%;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.45rem 0.5rem;
+      font-family: "Archivo Black", sans-serif;
+      font-size: 0.92rem;
+      line-height: 1;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      pointer-events: none;
+      transform: translateY(-50%);
+      animation: ribbonIn 0.4s var(--ease-out) backwards;
+    }
+
+    .card-ribbon.sold {
+      background: #111111;
+      color: #ffffff;
+      border-top: 2px solid var(--accent);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .card-ribbon.cart {
+      background: var(--star);
+      color: #111111;
+      border-top: 2px solid #111111;
+      border-bottom: 2px solid #111111;
+    }
+
+    @keyframes ribbonIn {
+      from { opacity: 0; transform: translate(-30%, -50%); }
+      to { opacity: 1; transform: translate(0, -50%); }
+    }
+
+    .product-card.is-sold-out .badge.sold-out {
+      display: none;
     }
 
     .search-input:focus,
@@ -1183,7 +1414,7 @@
     }
 
     .product-card.is-sold-out .product-photo {
-      filter: grayscale(0.45);
+      filter: grayscale(1);
     }
 
     .product-card:hover .product-photo {
@@ -2424,16 +2655,27 @@
       }
 
       .controls {
-        flex-direction: column;
         width: 100%;
         gap: 0.55rem;
       }
 
-      .search-input,
+      .search-input {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+        padding: 0.55rem 0.75rem;
+      }
+
+      .color-btn {
+        flex: none;
+        width: 2.8rem;
+      }
+
       .brand-select {
+        flex: 1 1 100%;
         width: 100%;
         min-width: 0;
-        padding: 0.65rem 0.8rem;
+        padding: 0.55rem 0.75rem;
       }
 
       .category-tabs {
@@ -2804,9 +3046,14 @@
 
         <div class="controls">
           <input type="text" id="searchInput" class="search-input" placeholder="Buscar prenda, marca o ref..." />
+          <button type="button" class="color-btn" id="colorFilterBtn" aria-label="Filtrar por color" aria-haspopup="true" aria-expanded="false" title="Filtrar por color">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+            <span class="color-btn-dot" id="colorBtnDot" style="display: none;"></span>
+          </button>
           <select id="brandFilter" class="brand-select">
             <option value="all">Todas las marcas</option>
           </select>
+          <div class="color-panel" id="colorPanel" role="dialog" aria-label="Filtrar por color"></div>
         </div>
       </div>
 
@@ -3135,6 +3382,14 @@
                 </select>
               </div>
 
+              <div class="form-field full">
+                <label>Color base de la prenda</label>
+                <div class="color-pick" id="prodColorPicker"></div>
+                <input type="hidden" id="prodColor" value="" />
+                <p class="field-hint" id="prodColorHint" style="margin-top: 0.45rem;"></p>
+                <button type="button" class="btn-mini" id="prodColorDetectBtn" style="margin-top: 0.45rem;">Detectar de la foto</button>
+              </div>
+
               <div class="form-field">
                 <label>Etiqueta Destacada</label>
                 <input type="text" id="prodBadge" value="En stock" placeholder="Nuevo Drop, Últimas tallas..." />
@@ -3194,6 +3449,7 @@
         <div class="admin-box">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <h3 style="margin: 0; border: none; padding: 0;">Inventario en Nube (<span id="adminStockCount">0</span>)</h3>
+            <button type="button" class="btn-mini" id="detectColorsBtn" title="Asigna el color base a las prendas que aún no lo tienen, usando su foto">Detectar colores faltantes</button>
           </div>
           <div id="adminStockList" class="admin-stock-list"></div>
         </div>
@@ -3808,6 +4064,277 @@
       return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2"><path d="M6 7h12l1 14H5L6 7z"/><path d="M9 7V5a3 3 0 016 0v2"/></svg>`;
     }
 
+    /* ---- COLORES BASE: catálogo, detección automática y búsqueda por sinónimos ------------------- */
+    const BASE_COLORS = [
+      { id: "negro", label: "Negro", hex: "#111111", words: ["negro", "black", "azabache"] },
+      { id: "blanco", label: "Blanco", hex: "#ffffff", words: ["blanco", "white", "hueso", "marfil"] },
+      { id: "gris", label: "Gris", hex: "#9ca3af", words: ["gris", "gray", "grey", "plomo", "grafito", "plata", "humo"] },
+      { id: "azul", label: "Azul", hex: "#2563eb", words: ["azul", "blue", "celeste", "marino", "navy", "cobalto", "royal", "cielo", "denim", "jean"] },
+      { id: "verde", label: "Verde", hex: "#16a34a", words: ["verde", "green", "menta", "turquesa", "esmeralda", "oliva", "militar", "lima", "jade", "aguamarina", "botella", "aqua", "teal"] },
+      { id: "rojo", label: "Rojo", hex: "#dc2626", words: ["rojo", "red", "vino", "guinda", "burdeos", "bordo", "carmesi", "escarlata", "tinto"] },
+      { id: "amarillo", label: "Amarillo", hex: "#facc15", words: ["amarillo", "yellow", "mostaza", "dorado", "limon", "oro"] },
+      { id: "naranja", label: "Naranja", hex: "#f97316", words: ["naranja", "orange", "anaranjado", "mandarina", "ambar"] },
+      { id: "marron", label: "Marrón", hex: "#7c4a2d", words: ["marron", "brown", "cafe", "chocolate", "camel", "caramelo", "cafe", "tabaco", "cuero"] },
+      { id: "beige", label: "Beige", hex: "#d8c3a5", words: ["beige", "crema", "arena", "khaki", "caqui", "nude", "tostado", "cream"] },
+      { id: "morado", label: "Morado", hex: "#7c3aed", words: ["morado", "purple", "violeta", "lila", "lavanda", "purpura", "uva", "berenjena"] },
+      { id: "rosado", label: "Rosado", hex: "#f472b6", words: ["rosado", "rosa", "pink", "fucsia", "magenta", "salmon", "palo"] }
+    ];
+    const BASE_COLOR_IDS = BASE_COLORS.map((c) => c.id);
+    const COLOR_BY_ID = new Map(BASE_COLORS.map((c) => [c.id, c]));
+    const COLOR_WORDS = [];
+    BASE_COLORS.forEach((c) => c.words.forEach((w) => COLOR_WORDS.push([fold(w), c.id])));
+
+    /* Colores a los que apunta lo que se escribe en el buscador ("menta" → verde; "ver" no, "verd" sí) */
+    function colorsForQuery(query) {
+      const out = new Set();
+      String(query || "").split(/\s+/).filter(Boolean).forEach((tok) => {
+        COLOR_WORDS.forEach(([word, id]) => { if (word === tok || (tok.length >= 4 && word.startsWith(tok))) out.add(id); });
+      });
+      return out;
+    }
+
+    function rgbToHsl(r, g, b) {
+      const rr = r / 255, gg = g / 255, bb = b / 255;
+      const mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb), d = mx - mn, l = (mx + mn) / 2;
+      let h = 0, sat = 0;
+      if (d > 0) {
+        sat = d / (1 - Math.abs(2 * l - 1));
+        if (mx === rr) h = ((gg - bb) / d) % 6; else if (mx === gg) h = (bb - rr) / d + 2; else h = (rr - gg) / d + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+      }
+      return { h, s: sat, l };
+    }
+
+    /* Un píxel → su color base (todos los tonos de un color caen en el mismo grupo) */
+    function classifyRGB(r, g, b) {
+      const { h, s: sat, l } = rgbToHsl(r, g, b);
+      if (l < 0.13) return "negro";
+      if (l > 0.93) return "blanco";
+      if (sat < 0.14) return l > 0.82 ? "blanco" : l < 0.2 ? "negro" : "gris";
+      const warm = h >= 15 && h < 60;
+      if (sat < 0.2 && !warm) return "gris";
+      if (h >= 345 || h < 12) {                       // rojos y rosados
+        if (l > 0.66) return "rosado";
+        if (l < 0.28 && sat < 0.65) return "marron";
+        return "rojo";
+      }
+      if (h < 45) {                                   // naranjas, marrones, beige
+        if (sat < 0.3) return l > 0.5 ? "beige" : "marron";
+        if (l > 0.78) return "beige";
+        if (l < 0.38) return "marron";
+        if (sat >= 0.75 && l < 0.7) return "naranja";
+        return l >= 0.62 ? "beige" : "marron";
+      }
+      if (h < 70) {                                   // amarillos, mostaza, oliva
+        if (l < 0.36) return h < 58 ? "marron" : "verde";
+        if (sat >= 0.5 && l >= 0.4 && l <= 0.85) return "amarillo";
+        if (l > 0.85) return sat > 0.9 ? "amarillo" : "beige";
+        return l > 0.55 ? "beige" : (h >= 58 ? "verde" : "marron");
+      }
+      if (h < 195) return "verde";                    // lima, menta, esmeralda, turquesa, verde azulado
+      if (h < 255) return "azul";                     // celeste, azul, marino
+      if (h < 292) return "morado";
+      if (l < 0.3) return "morado";
+      if (h < 315 && sat > 0.4 && l < 0.5) return "morado";
+      return "rosado";                                // fucsia, magenta, rosa
+    }
+
+    /* Color predominante de la PRENDA: descarta un fondo liso, pondera el centro y prioriza el color
+       cromático sobre los neutros (los fondos de estudio suelen ser blancos o grises). */
+    function dominantColorFromPixels(data, n) {
+      let bg = null;
+      const ring = [];
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        if (x < 3 || y < 3 || x >= n - 3 || y >= n - 3) { const i = (y * n + x) * 4; ring.push([data[i], data[i + 1], data[i + 2]]); }
+      }
+      if (ring.length) {
+        const mean = [0, 1, 2].map((k) => ring.reduce((a, p) => a + p[k], 0) / ring.length);
+        const sd = Math.max(...[0, 1, 2].map((k) => Math.sqrt(ring.reduce((a, p) => a + (p[k] - mean[k]) ** 2, 0) / ring.length)));
+        if (sd < 22) bg = mean;
+      }
+      const tally = (useBg) => {
+        const t = {}; let total = 0;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+          const i = (y * n + x) * 4;
+          if (data[i + 3] < 128) continue;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (useBg && bg && Math.hypot(r - bg[0], g - bg[1], b - bg[2]) < 40) continue;
+          const dx = (x + 0.5) / n - 0.5, dy = (y + 0.5) / n - 0.5;
+          const w = 1.15 - 0.85 * (Math.sqrt(dx * dx + dy * dy) / 0.7071);
+          const id = classifyRGB(r, g, b);
+          t[id] = (t[id] || 0) + w; total += w;
+        }
+        return { t, total };
+      };
+      let { t, total } = tally(true);
+      if (bg && total < n * n * 0.05) ({ t, total } = tally(false)); // prenda del mismo color que el fondo
+      if (!total) return "";
+      const neutral = (id) => id === "negro" || id === "blanco" || id === "gris";
+      const neutralSum = Object.keys(t).filter(neutral).reduce((a, id) => a + t[id], 0);
+      const pool = Object.keys(t).filter((id) => (total - neutralSum >= total * 0.22 ? !neutral(id) : true));
+      return pool.sort((a, b) => t[b] - t[a])[0] || "";
+    }
+
+    function detectColorFromCanvas(source) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return "";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.drawImage(source, 0, 0, 64, 64);
+      const out = dominantColorFromPixels(ctx.getImageData(0, 0, 64, 64).data, 64);
+      c.width = c.height = 0;
+      return out;
+    }
+
+    /* Para fotos ya cargadas (Base64 o enlace https): los enlaces externos solo se pueden leer si el servidor lo permite */
+    function detectColorFromUrl(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        if (/^https?:/i.test(url)) img.crossOrigin = "anonymous";
+        const timer = setTimeout(() => reject(new Error("la foto tardó demasiado en cargar")), 12000);
+        img.onload = () => {
+          clearTimeout(timer);
+          try { resolve(detectColorFromCanvas(img)); }
+          catch (e) { reject(new Error("ese enlace de foto no permite analizar sus colores")); }
+        };
+        img.onerror = () => { clearTimeout(timer); reject(new Error("no se pudo cargar la foto para analizarla")); };
+        img.src = url;
+      });
+    }
+
+    function swatchHtml(c, selected, attr) {
+      return `<button type="button" class="swatch${selected ? " selected" : ""}" ${attr}="${c.id}" aria-pressed="${selected ? "true" : "false"}" title="${c.label}"><span class="swatch-dot" style="background: ${c.hex};"></span><span class="swatch-name">${c.label}</span></button>`;
+    }
+
+    /* ---- Filtro público por color (botón gotero + paleta) ---- */
+    let currentColor = "all";
+    const isColorPanelOpen = () => { const p = $("colorPanel"); return Boolean(p && p.classList.contains("open")); };
+
+    function renderColorFilter() {
+      const btn = $("colorFilterBtn"), dot = $("colorBtnDot"), panel = $("colorPanel");
+      if (!btn || !panel) return;
+      const c = COLOR_BY_ID.get(currentColor);
+      if (currentColor !== "all" && !c) currentColor = "all";
+      btn.classList.toggle("active", Boolean(c));
+      btn.title = c ? `Color: ${c.label}` : "Filtrar por color";
+      if (dot) { dot.style.display = c ? "" : "none"; if (c) dot.style.background = c.hex; }
+      setHtmlIfChanged(panel, `
+        <div class="color-panel-head">
+          <span class="color-panel-title">Filtrar por color</span>
+          <button type="button" class="btn-mini" data-color-filter="all">Quitar filtro</button>
+        </div>
+        <div class="swatch-grid">${BASE_COLORS.map((x) => swatchHtml(x, x.id === currentColor, "data-color-filter")).join("")}</div>
+        <p class="field-hint" style="margin-top: 0.7rem;">Cada color agrupa sus tonos: Verde incluye menta, turquesa, oliva…</p>`);
+    }
+
+    function setColorPanel(open) {
+      const btn = $("colorFilterBtn"), panel = $("colorPanel");
+      if (!btn || !panel) return;
+      panel.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    function setColorFilter(id) {
+      currentColor = COLOR_BY_ID.has(id) ? id : "all";
+      currentPage = 1;
+      renderColorFilter();
+      setColorPanel(false);
+      safeRun(renderProducts, "catálogo");
+    }
+
+    /* ---- Selector de color en el formulario del admin ---- */
+    const DEFAULT_COLOR_HINT = "Se detecta solo al subir la primera foto. Toca un color para corregirlo.";
+    function setColorHint(text) { const h = $("prodColorHint"); if (h) h.textContent = text || DEFAULT_COLOR_HINT; }
+
+    function renderColorPicker() {
+      const box = $("prodColorPicker");
+      if (!box) return;
+      const cur = ($("prodColor") || {}).value || "";
+      setHtmlIfChanged(box,
+        `<button type="button" class="swatch${cur === "" ? " selected" : ""}" data-color-pick="" aria-pressed="${cur === "" ? "true" : "false"}" title="Sin color"><span class="swatch-dot none"></span><span class="swatch-name">Sin color</span></button>` +
+        BASE_COLORS.map((c) => swatchHtml(c, c.id === cur, "data-color-pick")).join(""));
+    }
+
+    function setProductColor(id, manual, hint) {
+      const input = $("prodColor");
+      if (input) input.value = COLOR_BY_ID.has(id) ? id : "";
+      ui.colorManual = Boolean(manual);
+      renderColorPicker();
+      setColorHint(hint);
+    }
+
+    async function handleDetectColor() {
+      const cover = draftPhotos.find((ph) => ph.url);
+      if (!cover) { showToast("⚠ Primero agrega una foto para poder detectar el color", { error: true }); return; }
+      const btn = $("prodColorDetectBtn");
+      setButtonBusy(btn, true);
+      try {
+        const id = await detectColorFromUrl(cover.url);
+        if (!id) throw new Error("no se encontró un color claro");
+        setProductColor(id, false, `Detectado automáticamente: ${COLOR_BY_ID.get(id).label}. Si no es correcto, toca otro color.`);
+        ui.productFormDirty = true;
+      } catch (err) {
+        setColorHint(`No se pudo detectar el color (${errMsg(err)}). Elígelo manualmente.`);
+        showToast(`⚠ No se detectó el color: ${errMsg(err)}`, { error: true });
+      } finally { setButtonBusy(btn, false); }
+    }
+
+    /* Asigna color a las prendas que aún no lo tienen (catálogo anterior a esta función) */
+    async function detectMissingColors() {
+      if (ui.detectingColors) return;
+      try { assertCanWrite(); } catch (err) { showToast(`⚠ ${errMsg(err)}`, { error: true }); return; }
+      const targets = storeState.products.filter((p) => !p.color && p.photos[0] && p.photos[0].url);
+      if (!targets.length) { showToast("✓ Todas las prendas con foto ya tienen color"); return; }
+      const btn = $("detectColorsBtn");
+      ui.detectingColors = true;
+      setButtonBusy(btn, true);
+      const found = {};
+      let failed = 0;
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          showToast(`Detectando colores… ${i + 1}/${targets.length}`, { sticky: true });
+          try { const id = await detectColorFromUrl(targets[i].photos[0].url); if (id) found[targets[i].id] = id; else failed++; }
+          catch (err) { failed++; log.warn("color", `Sin color para ${targets[i].id}`, errMsg(err)); }
+          await new Promise((r) => setTimeout(r, 20));
+        }
+        const n = Object.keys(found).length;
+        if (n) await repo.setColors(found);
+        showToast(`✓ Color asignado a ${n} prenda(s)${failed ? `; ${failed} sin resultado (edítalas y elígelo a mano)` : ""}`, { error: n === 0 });
+      } catch (err) {
+        showToast(`⚠ No se guardaron los colores: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.detectingColors = false;
+        setButtonBusy(btn, false);
+      }
+    }
+
+    /* ---- Estado "EN CARRITO" sobre las tarjetas (se aplica sobre el DOM: no re-dibuja ni repite animaciones) ---- */
+    function applyCartMarks() {
+      const grid = $("productGrid");
+      if (!grid) return;
+      const ids = new Set(cart.map((l) => l.id));
+      grid.querySelectorAll(".product-card[data-id]").forEach((card) => {
+        const has = ids.has(card.dataset.id) && !card.classList.contains("is-sold-out"); // agotado tiene prioridad
+        const ribbon = card.querySelector(".card-ribbon.cart");
+        card.classList.toggle("in-cart", has);
+        if (has && !ribbon) { const media = card.querySelector(".product-media"); if (media) media.insertAdjacentHTML("beforeend", `<span class="card-ribbon cart">EN CARRITO</span>`); }
+        else if (!has && ribbon) ribbon.remove();
+      });
+    }
+
+    /* ---- Destello al tocar una prenda y apertura del detalle ---- */
+    function openCardWithFlash(card, item) {
+      if (!card || card.classList.contains("is-flash")) return;
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) { openProductModal(item); return; }
+      card.classList.add("is-flash");
+      setTimeout(() => card.classList.remove("is-flash"), 760);
+      setTimeout(() => openProductModal(item), 220);
+    }
+
     function cloneDefaultState() {
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
@@ -3838,6 +4365,7 @@
         price: clip(raw.price, 30),
         badge: clip(raw.badge, 40) || "En stock",
         scarce: Boolean(raw.scarce),
+        color: BASE_COLOR_IDS.includes(raw.color) ? raw.color : "",
         sizes: sizes.length ? sizes : ["Única"],
         photos: photos.length ? photos : [{ url: "", label: "Vista Principal" }],
         createdAt: Number.isFinite(createdAt) ? createdAt : 0,
@@ -3904,7 +4432,7 @@
     const ui = {
       savingProduct: false, savingSettings: false, resetting: false, processingPhotos: false,
       busyIds: new Set(), productFormDirty: false, settingsDirty: false,
-      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false, adminListLimit: 40, savingWholesale: false, savingBcv: false
+      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false, adminListLimit: 40, savingWholesale: false, savingBcv: false, colorManual: false, detectingColors: false
     };
 
     function cachePayload(state) {
@@ -4010,7 +4538,7 @@
       return {
         kind: "product", schema: 2,
         id: p.id, status: p.status, name: p.name, brand: p.brand, category: p.category,
-        featured: Boolean(p.featured), price: p.price, badge: p.badge, scarce: Boolean(p.scarce),
+        featured: Boolean(p.featured), price: p.price, badge: p.badge, scarce: Boolean(p.scarce), color: p.color || "",
         sizes: p.sizes.slice(), photos: p.photos.map((ph) => ({ url: ph.url, label: ph.label })),
         createdAt: p.createdAt || Date.now(),
         arrivalAt: p.arrivalAt || 0,
@@ -4194,6 +4722,23 @@
         }
         log.info("firestore", `Drop ${product.id} confirmado por el servidor`);
         applyConfirmedProduct(normalizeProduct(data), originalId);
+      },
+
+      async setColors(map) {
+        assertCanWrite();
+        const now = new Date().toISOString();
+        const ids = Object.keys(map);
+        const apply = (p) => (map[p.id] ? { ...p, color: map[p.id], updatedAt: now } : p);
+        if (app.mode === "local") return commitLocal((s) => { s.products = s.products.map(apply); });
+        try {
+          await commitInChunks(ids.map((id) => (b) => b.update(col().doc(docIdFor(id)), { color: map[id], updatedAt: now })), "Guardar colores");
+        } catch (err) {
+          log.error("firestore", "Colores rechazados", { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        storeState.products = storeState.products.map(apply);
+        storeState.products.forEach((p) => { if (map[p.id]) confirmedProducts.set(docIdFor(p.id), p); });
+        onStateChanged("write");
       },
 
       async setStatus(id, status) {
@@ -4465,7 +5010,9 @@
             const chars = `data:${out.blob.type};base64,`.length + Math.ceil(out.blob.size / 3) * 4;
             if (chars <= LIMITS.MAX_PHOTO_CHARS) {
               const dataUrl = await blobToDataURL(out.blob);
-              return { dataUrl, originalBytes: file.size, compressedBytes: out.blob.size, width: w, height: h, format: out.format, quality: q };
+              let color = "";
+              try { color = detectColorFromCanvas(canvas); } catch (e) { log.warn("color", "No se pudo detectar el color", errMsg(e)); }
+              return { dataUrl, originalBytes: file.size, compressedBytes: out.blob.size, width: w, height: h, format: out.format, quality: q, color };
             }
           }
         }
@@ -4897,6 +5444,7 @@
       const badge = $("cartCount"), fab = $("cartFab");
       if (badge) { badge.textContent = count > 99 ? "99+" : String(count); badge.classList.toggle("empty", count === 0); }
       if (fab) fab.setAttribute("aria-label", `Abrir carrito (${count} pieza${count === 1 ? "" : "s"})`);
+      applyCartMarks();
       if (isCartOpen()) renderCartDrawer();
     }
 
@@ -5062,10 +5610,14 @@
     function getFilteredProducts() {
       const brandVal = ($("brandFilter") || {}).value || "all";
       const query = fold(($("searchInput") || {}).value || "").trim();
+      const queryColors = query ? colorsForQuery(query) : null;
       return getPublicVisibleProducts().filter((item) => {
         if (currentCategory !== "all" && item.category !== currentCategory) return false;
         if (brandVal !== "all" && item.brand !== brandVal) return false;
-        return !query || [item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query));
+        if (currentColor !== "all" && item.color !== currentColor) return false;
+        if (!query) return true;
+        if ([item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query))) return true;
+        return Boolean(item.color && queryColors.has(item.color)); // "menta" o "turquesa" también encuentran Verde
       });
     }
 
@@ -5109,6 +5661,7 @@
               <span class="badge ${badgeClass}">${badgeLabel}</span>
               ${totalPhotos > 1 ? `<span class="photo-count-pill">📷 ${totalPhotos} fotos</span>` : ""}
               ${mediaVisual}
+              ${isSoldOut ? `<span class="card-ribbon sold">AGOTADO</span>` : ""}
               <span class="ref-code">${escapeHtml(item.id)}</span>
             </div>
 
@@ -5127,6 +5680,7 @@
         `;
       }).join("");
       setHtmlIfChanged(grid, cardsHtml);
+      applyCartMarks();
       renderPagination(filtered.length);
     }
 
@@ -5811,10 +6365,14 @@
           try {
             const result = await compressImageToWebP(file);
             addDraftPhoto(result.dataUrl);
+            // la primera foto es la portada: de ella sale el color base (salvo que el admin ya lo haya elegido a mano)
+            if (result.color && !ui.colorManual && draftPhotos.filter((ph) => ph.url).length === 1) {
+              setProductColor(result.color, false, `Detectado automáticamente: ${COLOR_BY_ID.get(result.color).label}. Si no es correcto, toca otro color.`);
+            }
             cards.push(compressionSuccessCard(file, result));
             log.info("img", `Optimizada: ${file.name}`, {
               original: formatBytes(result.originalBytes), final: formatBytes(result.compressedBytes),
-              px: `${result.width}x${result.height}`, formato: result.format, calidad: result.quality,
+              px: `${result.width}x${result.height}`, formato: result.format, calidad: result.quality, color: result.color || "(sin detectar)",
               ms: Math.round(performance.now() - t0)
             });
           } catch (err) {
@@ -5845,6 +6403,7 @@
       set("prodStatus", "published");
       set("prodArrival", "");
       set("prodPrice", "");
+      setProductColor("", false);
       set("prodBrand", "");
       set("prodName", "");
       set("prodCategory", defaultCategoryId());
@@ -5887,6 +6446,7 @@
         showToast(`⚠ La categoría "${getCategoryLabel(item.category)}" ya no existe; elige una antes de guardar`, { error: true });
       }
       set("prodBadge", item.badge);
+      setProductColor(item.color, Boolean(item.color), item.color ? `Color actual: ${COLOR_BY_ID.get(item.color).label}. Toca otro para cambiarlo.` : "");
       set("prodSizes", item.sizes.join(", "));
       if ($("prodFeatured")) $("prodFeatured").checked = item.featured;
       if ($("prodScarce")) $("prodScarce").checked = item.scarce;
@@ -5948,6 +6508,7 @@
         sizes: sizes.length ? sizes : ["Única"],
         featured: Boolean(($("prodFeatured") || {}).checked),
         scarce: Boolean(($("prodScarce") || {}).checked),
+        color: val("prodColor"),
         photos: photos.length ? photos : [{ url: "", label: "Vista Frontal" }],
         createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(),
         arrivalAt,
@@ -6175,6 +6736,7 @@
       safeRun(renderCategoryTabs, "pestañas de categorías");
       safeRun(renderCategorySelect, "selector de categorías");
       safeRun(updateBrandDropdown, "marcas");
+      safeRun(renderColorFilter, "filtro de color");
       safeRun(renderProducts, "catálogo");
       safeRun(renderComingSoon, "pronto en tienda");
       safeRun(renderCart, "carrito");
@@ -6222,13 +6784,13 @@
         if ((e.key !== "Enter" && e.key !== " ") || !e.target.classList || !e.target.classList.contains("product-card")) return;
         e.preventDefault();
         const item = getPublicVisibleProducts().find((p) => p.id === e.target.dataset.id);
-        if (item) openProductModal(item);
+        if (item) openCardWithFlash(e.target, item);
       });
       on("productGrid", "click", (e) => {
         const card = e.target.closest(".product-card");
         if (!card) return;
         const item = getPublicVisibleProducts().find((p) => p.id === card.dataset.id);
-        if (item) openProductModal(item);
+        if (item) openCardWithFlash(card, item);
       });
 
       // Modal y galería (delegación: sobrevive a cada re-render)
@@ -6262,6 +6824,7 @@
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) stepGallery(dx < 0 ? 1 : -1);
       }, { passive: true });
       document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && isColorPanelOpen()) { setColorPanel(false); return; }
         if (e.key === "Escape" && isCartOpen()) { closeCart(); return; }
         if (e.key === "Escape" && isWholesaleOpen()) { closeWholesale(); return; }
         if (!isModalOpen()) return;
@@ -6401,6 +6964,24 @@
         const input = e.target.closest("[data-cat-input]");
         if (input && e.key === "Enter") { e.preventDefault(); handleCategoryRename(input.dataset.catInput); }
       });
+
+      // Filtro por color (gotero)
+      on("colorFilterBtn", "click", () => setColorPanel(!isColorPanelOpen()));
+      on("colorPanel", "click", (e) => { const b = e.target.closest("[data-color-filter]"); if (b) setColorFilter(b.dataset.colorFilter); });
+      document.addEventListener("click", (e) => {
+        if (isColorPanelOpen() && !e.target.closest("#colorPanel") && !e.target.closest("#colorFilterBtn")) setColorPanel(false);
+      });
+
+      // Color base del drop (admin)
+      on("prodColorPicker", "click", (e) => {
+        const b = e.target.closest("[data-color-pick]");
+        if (!b) return;
+        const id = b.dataset.colorPick;
+        setProductColor(id, true, id ? `Color elegido manualmente: ${COLOR_BY_ID.get(id).label}.` : "Sin color: esta prenda no saldrá al filtrar por color.");
+        ui.productFormDirty = true;
+      });
+      on("prodColorDetectBtn", "click", handleDetectColor);
+      on("detectColorsBtn", "click", detectMissingColors);
 
       // Carrito y tasa BCV
       on("cartFab", "click", openCart);
