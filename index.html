@@ -2937,6 +2937,191 @@
         scroll-behavior: auto !important;
       }
     }
+
+    /* VARIANTES / COLORES: puntos en la tarjeta, chips en el modal, constructor y piezas en el admin */
+    .variant-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin-left: auto;
+    }
+
+    .variant-dot {
+      position: relative;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--dot, #ffffff);
+      box-shadow: 1px 1px 0 #111111;
+      cursor: pointer;
+      transition: transform 0.15s var(--ease-out);
+    }
+
+    .variant-dot::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+    }
+
+    .variant-dot.none {
+      background: repeating-linear-gradient(45deg, #ffffff 0 4px, #e5e5e5 4px 8px);
+    }
+
+    .variant-dot:hover {
+      transform: translateY(-1px);
+    }
+
+    .variant-dot.selected,
+    .variant-dot.selected:hover {
+      outline: 2.5px solid var(--star);
+      outline-offset: 1px;
+      transform: scale(1.1);
+    }
+
+    .modal-color-selector {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.45rem;
+    }
+
+    .modal-color-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 0.35rem 0.7rem;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .modal-color-btn.selected {
+      background: var(--text);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+
+    .modal-color-btn .mc-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border);
+      background: var(--dot, #ffffff);
+    }
+
+    .modal-color-btn .mc-dot.none {
+      background: repeating-linear-gradient(45deg, #ffffff 0 4px, #e5e5e5 4px 8px);
+    }
+
+    .modal-color-btn.selected .mc-dot {
+      border-color: #ffffff;
+    }
+
+    .variant-builder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .variant-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem;
+    }
+
+    .variant-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+
+    .variant-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+    }
+
+    .variant-photos {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .variant-photo-row {
+      display: grid;
+      grid-template-columns: 48px 1fr auto;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .stock-quick {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.4rem;
+    }
+
+    .stock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      background: #ffffff;
+      padding: 0.12rem 0.2rem 0.12rem 0.45rem;
+    }
+
+    .stock-chip:focus-within {
+      border-color: var(--accent);
+    }
+
+    .stock-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      margin-right: 0.3rem;
+      vertical-align: -1px;
+    }
+
+    .stock-input {
+      width: 3.6rem;
+      border: 0;
+      border-left: 1.5px solid var(--border);
+      padding: 0.2rem 0.3rem;
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-align: center;
+      background: transparent;
+      color: var(--text);
+      outline: none;
+      -moz-appearance: textfield;
+    }
+
+    @media (max-width: 420px) {
+      .variant-fields {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -3266,22 +3451,19 @@
     <!-- PANTALLA DE ACCESO PROTEGIDO -->
     <div id="adminLoginGate" class="admin-login-box">
       <span class="eyebrow">🔒 Acceso Restringido</span>
-      <h2 style="font-family: 'Archivo Black', sans-serif; font-size: 1.5rem; text-transform: uppercase; margin-bottom: 0.5rem;">
+      <h2 style="font-family: 'Archivo Black', sans-serif; font-size: 1.5rem; text-transform: uppercase; margin-bottom: 1.25rem;">
         Admin Good Style
       </h2>
-      <p style="font-size: 0.92rem; color: var(--muted); margin-bottom: 1.25rem; font-weight: 500;">
-        Ingresa la clave de administración para gestionar el inventario, subir drops y sincronizar la tienda en la nube.
-      </p>
       <form id="adminLoginForm">
         <div class="form-field">
-          <label for="adminPinInput">Clave de Acceso</label>
+          <label for="adminPinInput">Clave</label>
           <input type="password" id="adminPinInput" placeholder="••••••••" required autocomplete="current-password" />
         </div>
         <p id="adminLoginError" style="color: var(--accent); font-size: 0.85rem; font-weight: 800; margin-bottom: 0.75rem; display: none;">
-          Clave incorrecta. Intenta de nuevo.
+          Clave incorrecta
         </p>
         <div style="display: flex; gap: 0.65rem; flex-wrap: wrap;">
-          <button type="submit" class="btn-primary" style="flex: 1;">Entrar al Panel</button>
+          <button type="submit" class="btn-primary" style="flex: 1;">Entrar</button>
           <a href="#catalogo" id="backToCatalogFromLogin" class="btn-outline">Ver Catálogo</a>
         </div>
       </form>
@@ -3300,9 +3482,6 @@
               <span id="cloudStatusText">Conectando...</span>
             </span>
           </div>
-          <p style="font-size: 0.85rem; color: #d4d4d8;">
-            Los cambios guardados aquí se sincronizan automáticamente con la vista pública de tus clientes.
-          </p>
         </div>
 
         <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
@@ -3317,8 +3496,8 @@
 
       <!-- PESTAÑAS INTERNAS DEL PANEL ADMIN -->
       <div class="admin-tabs">
-        <button type="button" class="tab-btn active" data-admin-tab="stock">1. Drops e Inventario</button>
-        <button type="button" class="tab-btn" data-admin-tab="settings">2. Contacto, frases y ubicación</button>
+        <button type="button" class="tab-btn active" data-admin-tab="stock">Drops</button>
+        <button type="button" class="tab-btn" data-admin-tab="settings">Contacto</button>
       </div>
 
       <!-- TAB 1: GESTIÓN DE DROPS + COMPRESOR WEBP -->
@@ -3335,19 +3514,18 @@
               </div>
 
               <div class="form-field">
-                <label>Estado de Publicación</label>
+                <label>Estado</label>
                 <select id="prodStatus">
-                  <option value="published">Published (Visible en catálogo)</option>
-                  <option value="draft">Draft (Borrador oculto)</option>
-                  <option value="sold_out">Sold Out (Visible como Agotado)</option>
-                  <option value="coming_soon">Coming Soon (Pronto en tienda)</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="sold_out">Sold Out</option>
+                  <option value="coming_soon">Coming Soon</option>
                 </select>
               </div>
 
               <div class="form-field full" id="prodArrivalField" style="display: none;">
                 <label for="prodArrival">Fecha y hora de llegada</label>
                 <input type="datetime-local" id="prodArrival" />
-                <p class="field-hint">Al llegar a esa hora pasa solo al catálogo como Published, en su categoría.</p>
               </div>
 
               <div class="form-field">
@@ -3382,11 +3560,15 @@
                 </select>
               </div>
 
+              <div class="form-field">
+                <label for="prodStock">Piezas</label>
+                <input type="number" id="prodStock" min="0" max="99999" step="1" inputmode="numeric" placeholder="Cantidad" />
+              </div>
+
               <div class="form-field full">
-                <label>Color base de la prenda</label>
+                <label>Color base</label>
                 <div class="color-pick" id="prodColorPicker"></div>
                 <input type="hidden" id="prodColor" value="" />
-                <p class="field-hint" id="prodColorHint" style="margin-top: 0.45rem;"></p>
                 <button type="button" class="btn-mini" id="prodColorDetectBtn" style="margin-top: 0.45rem;">Detectar de la foto</button>
               </div>
 
@@ -3396,7 +3578,7 @@
               </div>
 
               <div class="form-field full">
-                <label>Tallas / Presentación (separadas por coma)</label>
+                <label>Tallas</label>
                 <input type="text" id="prodSizes" placeholder="S, M, L, XL  o  100 ml EDP" required />
               </div>
 
@@ -3407,22 +3589,19 @@
 
               <div class="form-field" style="flex-direction: row; align-items: center; gap: 0.5rem;">
                 <input type="checkbox" id="prodScarce" style="width: 18px; height: 18px;" />
-                <label for="prodScarce" style="margin: 0; cursor: pointer;">Etiqueta roja (Pocas piezas)</label>
+                <label for="prodScarce" style="margin: 0; cursor: pointer;">Etiqueta roja</label>
               </div>
             </div>
 
             <!-- SECCIÓN MULTIFOTO CON COMPRESIÓN AUTOMÁTICA -->
             <div class="form-field" style="margin-top: 0.35rem;">
-              <label>Fotos del Drop (Compresión Automática WebP · Máx. 1400px · Calidad 0.82)</label>
+              <label>Fotos</label>
 
               <div class="compressor-dropzone">
                 <input type="file" id="uploadPhotoFiles" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,.heif" multiple style="display: none;" />
                 <button type="button" id="triggerUploadBtn" class="btn-outline" style="padding: 0.55rem 1rem; font-size: 0.78rem;">
-                  + Seleccionar y Optimizar Fotos
+                  + Subir fotos
                 </button>
-                <p style="font-size: 0.78rem; color: var(--muted); margin-top: 0.45rem;">
-                  Redimensiona automáticamente si supera 1400px y convierte a WebP ligero antes de guardar.
-                </p>
               </div>
 
               <!-- COMPARATIVA DE PESO Y VISTA PREVIA COMPRIMIDA -->
@@ -3432,6 +3611,16 @@
 
               <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                 <button type="button" id="addPhotoUrlRowBtn" class="btn-mini">+ Añadir URL externa</button>
+              </div>
+            </div>
+
+            <!-- VARIANTES / COLORES DE LA MISMA PRENDA -->
+            <div class="form-field" style="margin-top: 0.35rem;">
+              <label>Variantes / colores</label>
+              <div id="variantBuilderList" class="variant-builder-list"></div>
+              <input type="file" id="uploadVariantFiles" accept="image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,.heif" multiple style="display: none;" />
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" id="addVariantBtn" class="btn-mini">+ Agregar variante/color</button>
               </div>
             </div>
 
@@ -3449,7 +3638,10 @@
         <div class="admin-box">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
             <h3 style="margin: 0; border: none; padding: 0;">Inventario en Nube (<span id="adminStockCount">0</span>)</h3>
-            <button type="button" class="btn-mini" id="detectColorsBtn" title="Asigna el color base a las prendas que aún no lo tienen, usando su foto">Detectar colores faltantes</button>
+            <button type="button" class="btn-mini" id="detectColorsBtn">Detectar colores faltantes</button>
+          </div>
+          <div class="form-field" style="margin-bottom: 0.75rem;">
+            <input type="search" id="adminStockSearch" placeholder="Buscar en inventario" autocomplete="off" aria-label="Buscar en inventario" />
           </div>
           <div id="adminStockList" class="admin-stock-list"></div>
         </div>
@@ -3458,11 +3650,11 @@
       <!-- TAB 2: CONFIGURACIÓN DE TIENDA, WHATSAPP Y FRASES -->
       <div id="adminTabSettings" style="display: none;">
         <div class="admin-box" style="max-width: 780px;">
-          <h3>WhatsApp de Ventas, Textos y Ubicación</h3>
+          <h3>Contacto</h3>
           <form id="storeSettingsForm">
             <div class="form-grid">
               <div class="form-field">
-                <label>Número de WhatsApp (con código de país, sin +)</label>
+                <label>Número de GoodStyle</label>
                 <input type="text" id="cfgWhatsappNumber" placeholder="584120000000" required />
               </div>
 
@@ -3477,7 +3669,7 @@
               </div>
 
               <div class="form-field full">
-                <label>Título Mayoristas (Zoom y MRW)</label>
+                <label>Título Mayoristas</label>
                 <input type="text" id="cfgWholesaleTitle" />
               </div>
 
@@ -3487,7 +3679,7 @@
               </div>
 
               <div class="form-field full">
-                <label>Frase Principal de Marca (Manifiesto y Lookbook)</label>
+                <label>Frase principal</label>
                 <input type="text" id="cfgMainQuote" />
               </div>
 
@@ -3519,17 +3711,17 @@
 
             <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
               <button type="submit" class="btn-primary" style="padding: 0.75rem 1.35rem; font-size: 0.8rem;">
-                Guardar Cambios en la Nube
+                Guardar
               </button>
               <button type="button" id="resetDefaultStoreBtn" class="btn-outline" style="padding: 0.75rem 1.1rem; font-size: 0.78rem;">
-                Restaurar Valores Originales
+                Restaurar
               </button>
             </div>
           </form>
         </div>
 
         <div class="admin-box" style="max-width: 780px; margin-top: 1rem;">
-          <h3>Categorías del Catálogo</h3>
+          <h3>Categorías</h3>
           <form id="categoryAddForm" style="display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap;">
             <div class="form-field" style="flex: 1; min-width: 200px;">
               <label>Nueva categoría</label>
@@ -3544,17 +3736,16 @@
 
         <div class="admin-box" style="max-width: 780px; margin-top: 1rem;">
           <h3>Tasa BCV</h3>
-          <p class="field-hint" id="bcvAdminStatus"></p>
-          <p class="field-hint" id="bcvAdminApi" style="margin-bottom: 0.9rem;"></p>
+          <p id="bcvAdminStatus" style="font-size: 0.82rem; font-weight: 600; color: var(--muted);"></p>
+          <p id="bcvAdminApi" style="font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 0.9rem;"></p>
           <form id="bcvForm" style="display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap;">
             <div class="form-field" style="flex: 1; min-width: 220px;">
-              <label for="bcvManualInput">Tasa BCV manual de respaldo (Bs. por USD)</label>
+              <label for="bcvManualInput">Tasa manual (Bs. por USD)</label>
               <input type="text" id="bcvManualInput" inputmode="decimal" placeholder="Ej: 939,75" maxlength="14" autocomplete="off" />
             </div>
-            <button type="submit" class="btn-primary" id="bcvSaveBtn" style="padding: 0.75rem 1.1rem; font-size: 0.78rem; margin-bottom: 0.85rem;">Guardar tasa de respaldo</button>
-            <button type="button" class="btn-mini" id="bcvRefreshBtn" style="margin-bottom: 0.85rem;">Actualizar desde BCV</button>
+            <button type="submit" class="btn-primary" id="bcvSaveBtn" style="padding: 0.75rem 1.1rem; font-size: 0.78rem; margin-bottom: 0.85rem;">Guardar tasa</button>
+            <button type="button" class="btn-mini" id="bcvRefreshBtn" style="margin-bottom: 0.85rem;">Actualizar</button>
           </form>
-          <p class="field-hint">Se usa solo si la consulta automática falla. Déjala vacía y guarda para quitarla.</p>
         </div>
       </div>
     </div>
@@ -4311,6 +4502,99 @@
       }
     }
 
+    /* ---- VARIANTES / COLORES DE UNA MISMA PRENDA y STOCK POR PIEZAS ------------------------------
+       Una "opción" es la prenda base (key "") o una variante (key = id de la variante). Cada opción trae
+       su color, su referencia, sus piezas y sus fotos (si la variante no tiene fotos propias usa las de la base). */
+    const hasVariants = (item) => Boolean(item && item.variants && item.variants.length);
+
+    function getOption(item, key) {
+      const v = key && item.variants ? item.variants.find((x) => x.id === key) : null;
+      if (!v) {
+        return { key: "", isBase: true, color: item.color || "", label: "", ref: item.id, stock: item.stock == null ? null : item.stock, manualSold: false, photos: item.photos };
+      }
+      return {
+        key: v.id, isBase: false, color: v.color || "", label: v.label || "", ref: v.ref || item.id,
+        stock: v.stock == null ? null : v.stock, manualSold: v.status === "sold_out",
+        photos: v.photos && v.photos.length ? v.photos : item.photos
+      };
+    }
+    const itemOptions = (item) => [getOption(item, "")].concat((item.variants || []).map((v) => getOption(item, v.id)));
+    /* Agotada: drop en Sold Out, variante marcada como agotada, o piezas en 0 */
+    const optionSoldOut = (item, opt) => item.status === "sold_out" || opt.manualSold || (opt.stock !== null && opt.stock <= 0);
+    function optionName(opt) {
+      const c = COLOR_BY_ID.get(opt.color);
+      return opt.label || (c ? c.label : opt.isBase ? "Original" : "Variante");
+    }
+
+    /* Colores que el cliente está buscando ahora (gotero o texto del buscador) */
+    function colorTargets() {
+      const out = new Set();
+      if (currentColor !== "all") { out.add(currentColor); return out; }
+      const q = fold(($("searchInput") || {}).value || "").trim();
+      if (q) colorsForQuery(q).forEach((c) => out.add(c));
+      return out;
+    }
+
+    function colorMatchesItem(item, set) {
+      if (!set || !set.size) return false;
+      if (item.color && set.has(item.color)) return true;
+      return (item.variants || []).some((v) => v.color && set.has(v.color) && !optionSoldOut(item, getOption(item, v.id)));
+    }
+
+    /* Elección manual en la tarjeta (se limpia al cambiar el filtro o la búsqueda) */
+    const cardVariantPick = new Map();
+    let lastVariantFilterSig = "";
+    let cardRenderFn = null, gridCards = [];
+
+    /* Opción que muestra una tarjeta: la elegida con los puntos; si no, la variante disponible que coincide
+       con el color buscado cuando la portada base es de otro color; si no, la portada original */
+    function cardOption(item) {
+      if (!hasVariants(item)) return getOption(item, "");
+      const pick = cardVariantPick.get(item.id);
+      if (pick !== undefined) return getOption(item, pick);
+      const targets = colorTargets();
+      if (targets.size) {
+        if (item.color && targets.has(item.color)) return getOption(item, "");
+        const v = (item.variants || []).find((x) => targets.has(x.color) && !optionSoldOut(item, getOption(item, x.id)));
+        if (v) return getOption(item, v.id);
+      }
+      return getOption(item, "");
+    }
+
+    function variantDotsHtml(item, sel) {
+      if (!hasVariants(item)) return "";
+      const opts = itemOptions(item).filter((o) => o.key === sel.key || !optionSoldOut(item, o));
+      if (opts.length < 2) return "";
+      return `<span class="variant-dots" role="group" aria-label="Colores disponibles">${opts.map((o) => {
+        const c = COLOR_BY_ID.get(o.color);
+        const name = escapeHtml(optionName(o));
+        const on = o.key === sel.key;
+        return `<button type="button" class="variant-dot${c ? "" : " none"}${on ? " selected" : ""}" data-variant-item="${escapeHtml(item.id)}" data-variant-pick="${escapeHtml(o.key)}" aria-label="Color ${name}" aria-pressed="${on ? "true" : "false"}" title="${name}"${c ? ` style="--dot: ${c.hex};"` : ""}></button>`;
+      }).join("")}</span>`;
+    }
+
+    /* Cambia la variante de UNA tarjeta sin re-dibujar la grilla (sin parpadeos ni animaciones repetidas) */
+    function setCardVariant(id, key) {
+      const item = getPublicVisibleProducts().find((p) => p.id === id);
+      const grid = $("productGrid");
+      if (!item || !grid) return;
+      cardVariantPick.set(id, (item.variants || []).some((v) => v.id === key) ? key : "");
+      const entry = gridCards.find((c) => c.id === id);
+      const card = Array.from(grid.querySelectorAll(".product-card[data-id]")).find((c) => c.dataset.id === id);
+      if (!entry || !card || !cardRenderFn) { safeRun(renderProducts, "catálogo"); return; }
+      entry.html = cardRenderFn(item, entry.idx);
+      const tmp = document.createElement("div");
+      tmp.innerHTML = entry.html;
+      const fresh = tmp.firstElementChild;
+      if (!fresh) return;
+      card.classList.toggle("is-sold-out", fresh.classList.contains("is-sold-out"));
+      card.innerHTML = fresh.innerHTML;
+      lastHtml.set(grid, gridCards.map((c) => c.html).join(""));
+      applyCartMarks();
+      const keep = Array.from(card.querySelectorAll("[data-variant-pick]")).find((b) => b.dataset.variantPick === cardVariantPick.get(id));
+      if (keep) keep.focus({ preventScroll: true });
+    }
+
     /* ---- Estado "EN CARRITO" sobre las tarjetas (se aplica sobre el DOM: no re-dibuja ni repite animaciones) ---- */
     function applyCartMarks() {
       const grid = $("productGrid");
@@ -4346,6 +4630,45 @@
       return { url: typeof ph.url === "string" ? ph.url.trim() : "", label: clip(ph.label, 60) || fallback };
     }
 
+    /* ---- Stock por piezas y variantes/colores de una misma prenda ---- */
+    function normalizeStock(v) {
+      if (v === null || v === undefined || v === "") return null;
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, 99999) : null;
+    }
+
+    function normalizeVariant(raw, idx) {
+      if (!raw || typeof raw !== "object") return null;
+      return {
+        id: clip(raw.id, 12) || `v${idx + 1}`,
+        color: BASE_COLOR_IDS.includes(raw.color) ? raw.color : "",
+        label: clip(raw.label, 30),
+        ref: clip(raw.ref, 40),
+        status: raw.status === "sold_out" ? "sold_out" : "published",
+        stock: normalizeStock(raw.stock),
+        photos: (Array.isArray(raw.photos) ? raw.photos : []).map(normalizePhoto).filter((ph) => ph && ph.url).slice(0, 6)
+      };
+    }
+
+    function normalizeVariants(list) {
+      const seen = new Set();
+      return (Array.isArray(list) ? list : []).map(normalizeVariant).filter(Boolean).slice(0, 12).map((v) => {
+        let id = v.id, n = 2;
+        while (seen.has(id)) id = `${v.id}-${n++}`;
+        seen.add(id);
+        return id === v.id ? v : { ...v, id };
+      });
+    }
+
+    function toCloudVariants(list) {
+      return (list || []).map((v) => ({
+        id: v.id, color: v.color || "", label: v.label || "", ref: v.ref || "",
+        status: v.status === "sold_out" ? "sold_out" : "published",
+        stock: v.stock == null ? null : v.stock,
+        photos: (v.photos || []).map((ph) => ({ url: ph.url, label: ph.label }))
+      }));
+    }
+
     function normalizeProduct(raw) {
       if (!raw || typeof raw !== "object") return null;
       const id = clip(raw.id, 40);
@@ -4370,6 +4693,8 @@
         photos: photos.length ? photos : [{ url: "", label: "Vista Principal" }],
         createdAt: Number.isFinite(createdAt) ? createdAt : 0,
         arrivalAt: Number.isFinite(arrivalAt) && arrivalAt > 0 ? arrivalAt : 0,
+        stock: normalizeStock(raw.stock),
+        variants: normalizeVariants(raw.variants),
         updatedAt: clip(raw.updatedAt, 40)
       };
     }
@@ -4419,7 +4744,8 @@
     let currentPage = 1;
     const PAGE_SIZE = 15; // prendas por página en el catálogo público
     let draftPhotos = [];
-    let modalGalleryState = { product: null, photoIndex: 0, selectedSize: "" };
+    let draftVariants = [];
+    let modalGalleryState = { product: null, photoIndex: 0, selectedSize: "", variantKey: "" };
 
     const app = {
       mode: "booting",          // local | cloud | offline
@@ -4432,7 +4758,7 @@
     const ui = {
       savingProduct: false, savingSettings: false, resetting: false, processingPhotos: false,
       busyIds: new Set(), productFormDirty: false, settingsDirty: false,
-      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false, adminListLimit: 40, savingWholesale: false, savingBcv: false, colorManual: false, detectingColors: false
+      loginFails: 0, loginLockedUntil: 0, loggingIn: false, savingCategories: false, adminListLimit: 40, savingWholesale: false, savingBcv: false, colorManual: false, detectingColors: false, adminSearch: "", variantUploadIdx: -1
     };
 
     function cachePayload(state) {
@@ -4447,7 +4773,11 @@
       }
       const lite = {
         ...payload, lite: true,
-        products: payload.products.map((p) => ({ ...p, photos: p.photos.map((ph) => ({ label: ph.label, url: ph.url.startsWith("data:") ? "" : ph.url })) }))
+        products: payload.products.map((p) => ({
+          ...p,
+          photos: p.photos.map((ph) => ({ label: ph.label, url: ph.url.startsWith("data:") ? "" : ph.url })),
+          variants: (p.variants || []).map((v) => ({ ...v, photos: v.photos.map((ph) => ({ label: ph.label, url: ph.url.startsWith("data:") ? "" : ph.url })) }))
+        }))
       };
       LEGACY_CACHE_KEYS.forEach((k) => storageRemove("localStorage", k));
       if (storageSet("localStorage", LOCAL_CACHE_KEY, JSON.stringify(lite))) {
@@ -4542,6 +4872,8 @@
         sizes: p.sizes.slice(), photos: p.photos.map((ph) => ({ url: ph.url, label: ph.label })),
         createdAt: p.createdAt || Date.now(),
         arrivalAt: p.arrivalAt || 0,
+        stock: p.stock == null ? null : p.stock,
+        variants: toCloudVariants(p.variants),
         updatedAt: p.updatedAt || new Date().toISOString()
       };
     }
@@ -4756,6 +5088,36 @@
         }
         const p = storeState.products.find((x) => x.id === id);
         if (p) applyConfirmedProduct({ ...p, ...patch }, id);
+      },
+
+      async setStock(id, variantKey, stock) {
+        assertCanWrite();
+        const p = storeState.products.find((x) => x.id === id);
+        if (!p) throw new Error("ese drop ya no existe");
+        const updatedAt = new Date().toISOString();
+        const patch = { updatedAt };
+        if (variantKey) {
+          patch.variants = p.variants.map((v) => (v.id === variantKey ? { ...v, stock } : v));
+        } else {
+          patch.stock = stock;
+          // sin variantes: 0 piezas → Sold Out; al reponer desde 0 vuelve a Published
+          if (!hasVariants(p)) {
+            if (stock === 0 && p.status === "published") patch.status = "sold_out";
+            else if (stock !== null && stock > 0 && p.status === "sold_out" && p.stock === 0) patch.status = "published";
+          }
+        }
+        if (app.mode === "local") {
+          return commitLocal((s) => { const x = s.products.find((q) => q.id === id); if (x) Object.assign(x, patch); });
+        }
+        const cloudPatch = { ...patch };
+        if (cloudPatch.variants) cloudPatch.variants = toCloudVariants(cloudPatch.variants);
+        try {
+          await withTimeout(col().doc(docIdFor(id)).update(cloudPatch), LIMITS.WRITE_TIMEOUT, `Piezas de ${id}`);
+        } catch (err) {
+          log.error("firestore", `Cambio de piezas rechazado: ${id}`, { code: err && err.code, msg: errMsg(err) });
+          throw toFsError(err);
+        }
+        applyConfirmedProduct(normalizeProduct({ ...p, ...patch }), id);
       },
 
       async deleteProduct(id) {
@@ -5337,10 +5699,10 @@
       if (!a || !b) return;
       a.textContent = bcv.rate
         ? `Tasa en uso: ${formatRate(bcv.rate)} · ${bcv.label}${bcv.date ? ` · ${formatDay(bcv.date)}` : ""}`
-        : "Todavía no hay una tasa disponible. Guarda una tasa manual de respaldo.";
+        : "Sin tasa disponible";
       b.textContent = bcv.apiRate
-        ? `Detectada ahora (${bcv.apiName}): ${formatRate(bcv.apiRate)}${bcv.apiError ? " · el último intento falló" : ""}`
-        : (bcv.loading ? "Consultando la tasa oficial…" : `La consulta automática no respondió${bcv.apiError ? ` (${bcv.apiError})` : ""}. Se usa el respaldo.`);
+        ? `Automática (${bcv.apiName}): ${formatRate(bcv.apiRate)}`
+        : (bcv.loading ? "Consultando…" : "Automática: sin respuesta");
     }
 
     async function handleBcvSubmit(e) {
@@ -5380,8 +5742,8 @@
         if (!Array.isArray(arr)) throw new Error("estructura inválida");
         const seen = new Set();
         cart = arr
-          .map((l) => ({ id: clip(l && l.id, 40), size: clip(l && l.size, 24), qty: Math.min(CART_MAX_QTY, Math.max(1, parseInt(l && l.qty, 10) || 1)), name: clip(l && l.name, 140), brand: clip(l && l.brand, 60) }))
-          .filter((l) => l.id && l.size && !seen.has(`${l.id}|${l.size}`) && seen.add(`${l.id}|${l.size}`))
+          .map((l) => ({ id: clip(l && l.id, 40), size: clip(l && l.size, 24), qty: Math.min(CART_MAX_QTY, Math.max(1, parseInt(l && l.qty, 10) || 1)), name: clip(l && l.name, 140), brand: clip(l && l.brand, 60), variant: clip(l && l.variant, 12) }))
+          .filter((l) => l.id && l.size && !seen.has(`${l.id}|${l.size}|${l.variant}`) && seen.add(`${l.id}|${l.size}|${l.variant}`))
           .slice(0, CART_MAX_LINES);
       } catch (err) {
         log.warn("carrito", "Carrito corrupto descartado", errMsg(err));
@@ -5401,13 +5763,17 @@
       let pieces = 0, subtotal = 0, unpriced = 0;
       const rows = cart.map((line, idx) => {
         const p = byId.get(line.id);
+        const vk = line.variant || "";
+        const variantGone = Boolean(p && vk && !(p.variants || []).some((v) => v.id === vk));
+        const opt = p ? getOption(p, variantGone ? "" : vk) : null;
         let state = "ok";
         if (!p) state = ready ? "gone" : "loading";
-        else if (effectiveStatus(p) !== "published") state = "soldout";
+        else if (variantGone) state = "gone";
+        else if (effectiveStatus(p) !== "published" || optionSoldOut(p, opt)) state = "soldout";
         else if (!p.sizes.includes(line.size)) state = "size";
         const usd = p && state === "ok" ? parseUsd(p.price) : null;
         if (state === "ok") { pieces += line.qty; if (usd !== null) subtotal += usd * line.qty; else unpriced += line.qty; }
-        return { line, idx, p, state, usd };
+        return { line, idx, p, opt, state, usd };
       });
       return { rows, ready, pieces, subtotal, unpriced, rate: bcv.rate, totalBs: bcv.rate ? subtotal * bcv.rate : null };
     }
@@ -5420,22 +5786,24 @@
       fab.classList.add("bump");
     }
 
-    function addToCart(id, size) {
+    function addToCart(id, size, variant) {
       const item = getPublicVisibleProducts().find((p) => p.id === id);
-      if (!item || effectiveStatus(item) !== "published") { showToast("⚠ Esta pieza ya no está disponible", { error: true }); return false; }
+      const vk = item && (item.variants || []).some((v) => v.id === variant) ? variant : "";
+      const opt = item ? getOption(item, vk) : null;
+      if (!item || effectiveStatus(item) !== "published" || optionSoldOut(item, opt)) { showToast("⚠ Esta pieza ya no está disponible", { error: true }); return false; }
       if (!size || !item.sizes.includes(size)) { showToast("⚠ Elige una talla antes de agregar", { error: true }); return false; }
-      const line = cart.find((l) => l.id === id && l.size === size);
+      const line = cart.find((l) => l.id === id && l.size === size && (l.variant || "") === vk);
       if (line) {
         if (line.qty >= CART_MAX_QTY) { showToast(`⚠ Máximo ${CART_MAX_QTY} piezas por talla`, { error: true }); return false; }
         line.qty++;
       } else {
         if (cart.length >= CART_MAX_LINES) { showToast(`⚠ El carrito admite hasta ${CART_MAX_LINES} prendas distintas`, { error: true }); return false; }
-        cart.push({ id, size, qty: 1, name: item.name, brand: item.brand });
+        cart.push({ id, size, qty: 1, name: item.name, brand: item.brand, variant: vk });
       }
       saveCart();
       renderCart();
       bumpCart();
-      showToast(`✓ ${item.name} (talla ${size}) agregado al carrito`);
+      showToast(`✓ ${item.name}${vk ? ` · ${optionName(opt)}` : ""} (talla ${size}) agregado al carrito`);
       return true;
     }
 
@@ -5460,16 +5828,17 @@
       const c = computeCart();
       const stateText = { gone: "Ya no está disponible", soldout: "Agotado", size: "Esa talla ya no está", loading: "Cargando…" };
       setHtmlIfChanged(box, c.rows.map((r) => {
-        const cover = r.p && r.p.photos[0];
+        const cover = r.opt ? r.opt.photos[0] : null;
         const thumb = cover && cover.url ? `<img src="${escapeHtml(cover.url)}" alt="" loading="lazy" decoding="async" />` : escapeHtml(r.line.id);
         const ok = r.state === "ok";
         const name = escapeHtml(r.p ? r.p.name : r.line.name);
+        const vtxt = r.line.variant && r.opt ? ` · ${escapeHtml(optionName(r.opt))}` : "";
         return `
           <div class="cart-line${ok ? "" : " is-off"}">
             <div class="cart-thumb">${thumb}</div>
             <div class="cart-line-info">
               <strong class="cart-line-name" title="${name}">${name}</strong>
-              <span class="cart-line-meta"><b>${escapeHtml(r.p ? r.p.brand : r.line.brand)}</b> · Talla ${escapeHtml(r.line.size)} · ${escapeHtml(r.line.id)}</span>
+              <span class="cart-line-meta"><b>${escapeHtml(r.p ? r.p.brand : r.line.brand)}</b> · Talla ${escapeHtml(r.line.size)}${vtxt} · ${escapeHtml(r.line.id)}</span>
               <div class="cart-line-bottom">
                 ${ok
                   ? `${priceStackHtml(r.p)}
@@ -5530,9 +5899,10 @@
       const lines = [`${waGreeting()} Quiero hacer este pedido de Good Style:`, ""];
       c.rows.filter((r) => r.state === "ok").forEach((r, i) => {
         const unit = r.usd !== null ? `${formatUsd(r.usd)}${c.rate ? ` (${formatBs(r.usd * c.rate)})` : ""} c/u` : "precio por confirmar";
-        lines.push(`${i + 1}) *${r.p.name}* (${r.p.brand} · ${r.p.id}) — talla ${r.line.size}, ${r.line.qty} ${r.line.qty === 1 ? "pieza" : "piezas"}`);
+        const colorTxt = r.line.variant ? `, color ${optionName(r.opt)}` : "";
+        lines.push(`${i + 1}) *${r.p.name}* (${r.p.brand} · ${r.line.variant ? r.opt.ref : r.p.id}) — talla ${r.line.size}${colorTxt}, ${r.line.qty} ${r.line.qty === 1 ? "pieza" : "piezas"}`);
         lines.push(`   ${unit}`);
-        const img = withPhotos ? getShareImageUrl(r.p) : "";
+        const img = withPhotos ? getShareImageUrl(r.p, r.opt) : "";
         if (img) lines.push(`   Foto: ${img}`);
       });
       lines.push("", `Subtotal: ${formatUsd(c.subtotal)}`);
@@ -5614,10 +5984,11 @@
       return getPublicVisibleProducts().filter((item) => {
         if (currentCategory !== "all" && item.category !== currentCategory) return false;
         if (brandVal !== "all" && item.brand !== brandVal) return false;
-        if (currentColor !== "all" && item.color !== currentColor) return false;
+        if (currentColor !== "all" && !colorMatchesItem(item, new Set([currentColor]))) return false;
         if (!query) return true;
         if ([item.name, item.brand, item.id, getCategoryLabel(item.category)].some((f) => fold(f).includes(query))) return true;
-        return Boolean(item.color && queryColors.has(item.color)); // "menta" o "turquesa" también encuentran Verde
+        if ((item.variants || []).some((v) => fold(v.ref).includes(query) || fold(v.label).includes(query))) return true;
+        return colorMatchesItem(item, queryColors); // "menta" o "turquesa" también encuentran Verde (también en variantes)
       });
     }
 
@@ -5626,6 +5997,8 @@
       if (!grid) return;
       if (app.loading && getPublicVisibleProducts().length === 0) { setHtmlIfChanged(grid, ""); renderPagination(0); return; }
 
+      const filterSig = `${currentColor}|${fold(($("searchInput") || {}).value || "").trim()}`;
+      if (filterSig !== lastVariantFilterSig) { lastVariantFilterSig = filterSig; cardVariantPick.clear(); } // al cambiar el filtro, cada tarjeta vuelve a su portada original
       const filtered = getFilteredProducts();
 
       if (filtered.length === 0) {
@@ -5639,16 +6012,17 @@
       currentPage = Math.min(Math.max(1, currentPage), totalPages);
       const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-      const cardsHtml = pageItems.map((item, idx) => {
-        const coverPhoto = item.photos[0];
-        const totalPhotos = item.photos.length;
-        const isSoldOut = item.status === "sold_out";
+      const cardFn = (item, idx) => {
+        const opt = cardOption(item);
+        const coverPhoto = opt.photos[0];   // la tarjeta solo pinta la portada; el resto de fotos se carga en el modal
+        const totalPhotos = opt.photos.length;
+        const isSoldOut = optionSoldOut(item, opt);
 
         const badgeClass = isSoldOut ? "sold-out" : (item.scarce ? "scarce" : "");
         const badgeLabel = isSoldOut ? "Agotado" : escapeHtml(item.badge);
 
         const mediaVisual = coverPhoto && coverPhoto.url
-          ? `<img class="product-photo" src="${escapeHtml(coverPhoto.url)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`
+          ? `<img class="product-photo" src="${escapeHtml(coverPhoto.url)}" alt="${escapeHtml(item.name)}" loading="${idx < 4 ? "eager" : "lazy"}"${idx < 4 ? ' fetchpriority="high"' : ""} decoding="async" />`
           : `<div class="garment-placeholder">
                <div class="garment-icon">${getCategorySVG(item.category)}</div>
                <strong>${escapeHtml(getCategoryLabel(item.category))}</strong>
@@ -5675,11 +6049,14 @@
             <div class="sizes-row">
               <span class="sizes-label">Tallas:</span>
               ${item.sizes.map((size) => `<span class="size-pill">${escapeHtml(size)}</span>`).join("")}
+              ${variantDotsHtml(item, opt)}
             </div>
           </article>
         `;
-      }).join("");
-      setHtmlIfChanged(grid, cardsHtml);
+      };
+      cardRenderFn = cardFn;
+      gridCards = pageItems.map((item, idx) => ({ id: item.id, idx, html: cardFn(item, idx) }));
+      setHtmlIfChanged(grid, gridCards.map((c) => c.html).join(""));
       applyCartMarks();
       renderPagination(filtered.length);
     }
@@ -5756,8 +6133,9 @@
 
     /* URL directa de la foto principal. Las fotos Base64 (subidas con el optimizador) no tienen enlace público
        y no caben en un mensaje, así que en ese caso la línea de la foto se omite. */
-    function getShareImageUrl(item) {
-      const first = item && item.photos && item.photos[0];
+    function getShareImageUrl(item, opt) {
+      const list = opt && opt.photos && opt.photos.length ? opt.photos : (item && item.photos) || [];
+      const first = list[0];
       return first && /^https?:\/\/[^\s]+$/i.test(first.url) ? first.url : "";
     }
 
@@ -5772,17 +6150,21 @@
       return usd !== null && bcv.rate ? `${item.price} (${formatBs(usd * bcv.rate)})` : (item.price || "");
     }
 
-    function buildWhatsAppOrderLink(item, selectedSize) {
+    function buildWhatsAppOrderLink(item, selectedSize, opt) {
+      const o = opt || getOption(item, "");
       const lines = [
         `${waGreeting()} Vi esta pieza en el catálogo de Good Style y me interesa:`,
         "",
-        `*${item.name}* (${item.brand} · ${item.id})`,
+        `*${item.name}* (${item.brand} · ${o.ref})`
+      ];
+      if (hasVariants(item)) lines.push(`Color: ${optionName(o)}`);
+      lines.push(
         `Talla: ${selectedSize}`,
         `Precio: ${priceWithBs(item) || "por confirmar"}`,
         "",
         "¿La tienen disponible? Quedo pendiente para coordinar el pago y la entrega. ¡Gracias!"
-      ];
-      const img = getShareImageUrl(item);
+      );
+      const img = getShareImageUrl(item, o);
       if (img) lines.push(`Foto: ${img}`);
       return buildWhatsAppUrl(lines.join("\n"));
     }
@@ -5973,7 +6355,7 @@
       const m = $("productModal");
       if (!item || !m) return;
       modalOpener = document.activeElement;
-      modalGalleryState = { product: item, photoIndex: 0, selectedSize: item.sizes[0] || "Única" };
+      modalGalleryState = { product: item, photoIndex: 0, selectedSize: item.sizes[0] || "Única", variantKey: cardOption(item).key };
       renderModalContent();
       const body = $("modalBody");
       if (body) body.scrollTop = 0;
@@ -6001,7 +6383,7 @@
       if (!item || !body) return;
       body.querySelectorAll("[data-pick-size]").forEach((b) => b.classList.toggle("selected", b.dataset.pickSize === modalGalleryState.selectedSize));
       const wa = body.querySelector("a.btn-whatsapp");
-      if (wa) wa.href = buildWhatsAppOrderLink(item, modalGalleryState.selectedSize);
+      if (wa) wa.href = buildWhatsAppOrderLink(item, modalGalleryState.selectedSize, getOption(item, modalGalleryState.variantKey));
     }
 
     function renderModalContent() {
@@ -6010,13 +6392,14 @@
       if (!item || !modalBody) return;
       modalGalleryState.rate = bcv.rate;
 
-      const photos = item.photos.length ? item.photos : [{ url: "", label: "Vista Principal" }];
+      const opt = getOption(item, modalGalleryState.variantKey);
+      const photos = opt.photos.length ? opt.photos : [{ url: "", label: "Vista Principal" }];
       const photoIndex = Math.min(Math.max(0, modalGalleryState.photoIndex | 0), photos.length - 1);
       modalGalleryState.photoIndex = photoIndex;
       const selectedSize = modalGalleryState.selectedSize;
       const activePhoto = photos[photoIndex];
       const hasMultiple = photos.length > 1;
-      const isSoldOut = item.status === "sold_out";
+      const isSoldOut = optionSoldOut(item, opt);
 
       const stageMedia = activePhoto.url
         ? `<img src="${escapeHtml(activePhoto.url)}" alt="${escapeHtml(item.name)} - ${escapeHtml(activePhoto.label)}" />`
@@ -6039,7 +6422,20 @@
           </div>`
         : "";
 
-      const waHref = buildWhatsAppOrderLink(item, selectedSize);
+      const waHref = buildWhatsAppOrderLink(item, selectedSize, opt);
+      const colorOpts = hasVariants(item) ? itemOptions(item).filter((o) => o.key === opt.key || !optionSoldOut(item, o)) : [];
+      const colorsHTML = colorOpts.length > 1
+        ? `<div style="margin-bottom: 1.15rem;">
+             <span class="sizes-label" style="display: block; margin-bottom: 0.35rem;">Color:</span>
+             <div class="modal-color-selector">
+               ${colorOpts.map((o) => {
+                 const c = COLOR_BY_ID.get(o.color);
+                 const on = o.key === opt.key;
+                 return `<button type="button" class="modal-color-btn ${on ? "selected" : ""}" data-pick-variant="${escapeHtml(o.key)}" aria-pressed="${on ? "true" : "false"}"><span class="mc-dot${c ? "" : " none"}"${c ? ` style="--dot: ${c.hex};"` : ""}></span>${escapeHtml(optionName(o))}</button>`;
+               }).join("")}
+             </div>
+           </div>`
+        : "";
       const s = storeState.settings;
 
       const keepScroll = modalBody.scrollTop;
@@ -6081,6 +6477,8 @@
               </div>
             </div>
 
+            ${colorsHTML}
+
             ${isSoldOut ? "" : `<button type="button" class="btn-primary btn-add-cart" data-add-cart>Agregar al carrito</button>`}
 
             ${isSoldOut
@@ -6101,10 +6499,25 @@
 
     function stepGallery(delta) {
       const item = modalGalleryState.product;
-      if (!item || item.photos.length <= 1) return;
-      const len = item.photos.length;
+      const plist = item ? getOption(item, modalGalleryState.variantKey).photos : [];
+      if (!item || plist.length <= 1) return;
+      const len = plist.length;
       modalGalleryState.photoIndex = (modalGalleryState.photoIndex + delta + len) % len;
       renderModalContent();
+    }
+
+    /* Cambiar de color en el modal: cambia la galería y el enlace de WhatsApp, sin perder el modelo */
+    function setModalVariant(key) {
+      const item = modalGalleryState.product;
+      if (!item) return;
+      const k = (item.variants || []).some((v) => v.id === key) ? key : "";
+      if (k === modalGalleryState.variantKey) return;
+      modalGalleryState.variantKey = k;
+      modalGalleryState.photoIndex = 0;
+      renderModalContent();
+      const body = $("modalBody");
+      const again = body && Array.from(body.querySelectorAll("[data-pick-variant]")).find((b) => b.dataset.pickVariant === k);
+      if (again) again.focus({ preventScroll: true });
     }
 
     /* Si llega una actualización de la nube con el modal abierto, se sincroniza o se cierra */
@@ -6119,6 +6532,7 @@
       }
       modalGalleryState.product = fresh;
       if (!fresh.sizes.includes(modalGalleryState.selectedSize)) modalGalleryState.selectedSize = fresh.sizes[0] || "Única";
+      if (modalGalleryState.variantKey && !(fresh.variants || []).some((v) => v.id === modalGalleryState.variantKey)) modalGalleryState.variantKey = "";
       renderModalContent();
     }
 
@@ -6206,7 +6620,7 @@
           </div>
         </div>
       `).join("") + (orphans.length
-        ? `<p style="font-size: 0.82rem; font-weight: 700; color: var(--accent);">⚠ ${orphans.length} drop(s) tienen una categoría que ya no existe (${escapeHtml(orphans.slice(0, 3).map((p) => p.id).join(", "))}${orphans.length > 3 ? "…" : ""}). Se muestran solo en «Todo el stock»; edítalos para asignarles una.</p>`
+        ? `<p style="font-size: 0.82rem; font-weight: 700; color: var(--accent);">⚠ ${orphans.length} drop(s) sin categoría (${escapeHtml(orphans.slice(0, 3).map((p) => p.id).join(", "))}${orphans.length > 3 ? "…" : ""}). Edítalos para asignarles una.</p>`
         : "");
     }
 
@@ -6293,8 +6707,8 @@
           <div class="photo-builder-preview">
             ${ph.url ? `<img src="${escapeHtml(ph.url)}" alt="Foto ${idx + 1}" />` : `Foto ${idx + 1}`}
           </div>
-          <input type="text" placeholder="URL de imagen o Base64 WebP..." value="${escapeHtml(ph.url)}" data-photo-url="${idx}" />
-          <input type="text" placeholder="Etiqueta (Ej: Espalda)" value="${escapeHtml(ph.label)}" data-photo-label="${idx}" />
+          <input type="text" placeholder="URL de la foto" value="${escapeHtml(ph.url)}" data-photo-url="${idx}" />
+          <input type="text" placeholder="Etiqueta" value="${escapeHtml(ph.label)}" data-photo-label="${idx}" />
           <button type="button" class="btn-mini danger" data-remove-photo="${idx}" title="Quitar foto">✕</button>
         </div>
       `).join("");
@@ -6304,6 +6718,98 @@
       if (draftPhotos.length === 1 && !draftPhotos[0].url) draftPhotos[0] = { url, label: "Vista Frontal" };
       else draftPhotos.push({ url, label: `Vista ${draftPhotos.length + 1}` });
       ui.productFormDirty = true;
+    }
+
+    /* ---- Variantes / colores en el formulario del admin ---- */
+    const MAX_VARIANTS = 12, MAX_VARIANT_PHOTOS = 4;
+
+    function nextVariantId() {
+      const used = new Set(draftVariants.map((v) => v.id));
+      let n = 1;
+      while (used.has(`v${n}`)) n++;
+      return `v${n}`;
+    }
+
+    function renderVariantBuilder() {
+      const list = $("variantBuilderList");
+      if (!list) return;
+      list.innerHTML = draftVariants.map((v, i) => `
+        <div class="variant-item">
+          <div class="variant-item-head">
+            <strong>Variante ${i + 1}</strong>
+            <button type="button" class="btn-mini danger" data-variant-remove="${i}" title="Quitar variante">✕</button>
+          </div>
+          <div class="color-pick">
+            ${BASE_COLORS.map((c) => swatchHtml(c, c.id === v.color, `data-variant-idx="${i}" data-variant-color`)).join("")}
+          </div>
+          <div class="variant-fields">
+            <input type="text" placeholder="Nombre" maxlength="30" value="${escapeHtml(v.label)}" data-variant-field="label" data-variant-idx="${i}" />
+            <input type="text" placeholder="Ref" maxlength="40" value="${escapeHtml(v.ref)}" data-variant-field="ref" data-variant-idx="${i}" />
+            <input type="number" min="0" max="99999" step="1" inputmode="numeric" placeholder="Piezas" value="${escapeHtml(v.stock)}" data-variant-field="stock" data-variant-idx="${i}" />
+            <select data-variant-field="status" data-variant-idx="${i}">
+              <option value="published" ${v.status === "published" ? "selected" : ""}>Disponible</option>
+              <option value="sold_out" ${v.status === "sold_out" ? "selected" : ""}>Agotado</option>
+            </select>
+          </div>
+          <div class="variant-photos">
+            ${v.photos.map((ph, j) => `
+              <div class="variant-photo-row">
+                <div class="photo-builder-preview">${ph.url ? `<img src="${escapeHtml(ph.url)}" alt="Foto ${j + 1}" />` : `Foto ${j + 1}`}</div>
+                <input type="text" placeholder="URL de la foto" value="${escapeHtml(ph.url)}" data-variant-photo-url="${j}" data-variant-idx="${i}" />
+                <button type="button" class="btn-mini danger" data-variant-photo-remove="${j}" data-variant-idx="${i}" title="Quitar foto">✕</button>
+              </div>
+            `).join("")}
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button type="button" class="btn-mini" data-variant-upload="${i}">+ Subir fotos</button>
+              <button type="button" class="btn-mini" data-variant-photo-add="${i}">+ URL</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+      const add = $("addVariantBtn");
+      if (add) add.disabled = draftVariants.length >= MAX_VARIANTS;
+    }
+
+    function addDraftVariant() {
+      if (draftVariants.length >= MAX_VARIANTS) { showToast(`⚠ Máximo ${MAX_VARIANTS} variantes por drop`, { error: true }); return; }
+      draftVariants.push({ id: nextVariantId(), color: "", colorManual: false, label: "", ref: "", status: "published", stock: "", photos: [] });
+      ui.productFormDirty = true;
+      renderVariantBuilder();
+    }
+
+    async function handleVariantPhotoFiles(e) {
+      const input = e.target;
+      const files = Array.from(input.files || []);
+      input.value = "";
+      const v = draftVariants[ui.variantUploadIdx];
+      if (!files.length || !v) return;
+      if (ui.processingPhotos) { showToast("Espera a que termine la optimización en curso"); return; }
+      ui.processingPhotos = true;
+      const slots = Math.max(0, MAX_VARIANT_PHOTOS - v.photos.filter((p) => p.url).length);
+      const queue = files.slice(0, slots);
+      let failed = files.length - queue.length;
+      try {
+        for (let k = 0; k < queue.length; k++) {
+          showToast(`Optimizando ${k + 1}/${queue.length}…`, { sticky: true });
+          try {
+            const result = await compressImageToWebP(queue[k]);
+            const empty = v.photos.find((p) => !p.url);
+            if (empty) empty.url = result.dataUrl;
+            else v.photos.push({ url: result.dataUrl, label: `Vista ${v.photos.length + 1}` });
+            if (!v.color && !v.colorManual && result.color) v.color = result.color;
+            ui.productFormDirty = true;
+          } catch (err) {
+            failed++;
+            log.error("img", `Falló (variante): ${queue[k].name}`, errMsg(err));
+          }
+          renderVariantBuilder();
+          await new Promise((r) => setTimeout(r, 40));
+        }
+        showToast(failed ? `⚠ ${failed} foto(s) no se agregaron` : "✓ Fotos listas", { error: failed > 0 });
+      } finally {
+        ui.processingPhotos = false;
+        renderVariantBuilder();
+      }
     }
 
     function compressionSuccessCard(file, result) {
@@ -6359,7 +6865,7 @@
       try {
         for (const file of queue) {
           if (feedback) {
-            feedback.innerHTML = `<p style="font-size: 0.82rem; font-weight: 700; color: var(--muted);">Optimizando ${queue.length} imagen(es) a WebP (máx. 1400px)...</p>` + cards.join("");
+            feedback.innerHTML = `<p style="font-size: 0.82rem; font-weight: 700; color: var(--muted);">Optimizando ${queue.length} imagen(es) …</p>` + cards.join("");
           }
           const t0 = performance.now();
           try {
@@ -6407,6 +6913,7 @@
       set("prodBrand", "");
       set("prodName", "");
       set("prodCategory", defaultCategoryId());
+      set("prodStock", "");
       set("prodBadge", "En stock");
       set("prodSizes", "S, M, L, XL");
       if ($("prodFeatured")) $("prodFeatured").checked = false;
@@ -6414,6 +6921,8 @@
       if ($("cancelEditBtn")) $("cancelEditBtn").style.display = "none";
       if ($("compressionFeedbackList")) $("compressionFeedbackList").innerHTML = "";
       draftPhotos = [{ url: "", label: "Vista Frontal" }];
+      draftVariants = [];
+      renderVariantBuilder();
       ui.productFormDirty = false;
       renderPhotoBuilder();
       syncStatusFields();
@@ -6448,11 +6957,17 @@
       set("prodBadge", item.badge);
       setProductColor(item.color, Boolean(item.color), item.color ? `Color actual: ${COLOR_BY_ID.get(item.color).label}. Toca otro para cambiarlo.` : "");
       set("prodSizes", item.sizes.join(", "));
+      set("prodStock", item.stock == null ? "" : String(item.stock));
       if ($("prodFeatured")) $("prodFeatured").checked = item.featured;
       if ($("prodScarce")) $("prodScarce").checked = item.scarce;
       if ($("cancelEditBtn")) $("cancelEditBtn").style.display = "inline-flex";
       if ($("compressionFeedbackList")) $("compressionFeedbackList").innerHTML = "";
       draftPhotos = item.photos.map((ph) => ({ url: ph.url, label: ph.label }));
+      draftVariants = (item.variants || []).map((v) => ({
+        id: v.id, color: v.color, colorManual: Boolean(v.color), label: v.label, ref: v.ref, status: v.status,
+        stock: v.stock == null ? "" : String(v.stock), photos: v.photos.map((ph) => ({ url: ph.url, label: ph.label }))
+      }));
+      renderVariantBuilder();
       ui.productFormDirty = false;
       renderPhotoBuilder();
       syncStatusFields();
@@ -6497,6 +7012,27 @@
       const withImage = photos.filter((p) => p.url).length;
       if (withImage > LIMITS.MAX_PHOTOS) errors.push(`máximo ${LIMITS.MAX_PHOTOS} fotos por drop (tienes ${withImage})`);
 
+      const stockRaw = val("prodStock");
+      if (stockRaw !== "" && !/^\d{1,5}$/.test(stockRaw)) errors.push("Piezas: escribe un número entero (0 o más)");
+
+      const variants = draftVariants.map((v, i) => {
+        const n = i + 1;
+        const vStock = String(v.stock == null ? "" : v.stock).trim();
+        if (!BASE_COLOR_IDS.includes(v.color)) errors.push(`Variante ${n}: elige un color`);
+        if (vStock !== "" && !/^\d{1,5}$/.test(vStock)) errors.push(`Variante ${n}: las piezas deben ser un número entero (0 o más)`);
+        const vPhotos = (v.photos || [])
+          .map((ph, j) => ({ url: String(ph.url || "").trim(), label: String(ph.label || "").trim().slice(0, 60) || `Vista ${j + 1}` }))
+          .filter((ph) => ph.url);
+        vPhotos.forEach((ph, j) => {
+          if (!isValidPhotoUrl(ph.url)) errors.push(`Variante ${n}, foto ${j + 1}: URL inválida (usa https://... o súbela con el optimizador)`);
+          else if (ph.url.startsWith("data:") && ph.url.length > LIMITS.MAX_PHOTO_CHARS) errors.push(`Variante ${n}, foto ${j + 1}: pesa ${formatBytes(ph.url.length)} (máx. ${formatBytes(LIMITS.MAX_PHOTO_CHARS)}); súbela con el optimizador`);
+        });
+        return {
+          id: v.id, color: v.color, label: String(v.label || "").trim().slice(0, 30), ref: String(v.ref || "").trim().slice(0, 40),
+          status: v.status === "sold_out" ? "sold_out" : "published", stock: vStock === "" ? null : Number(vStock), photos: vPhotos
+        };
+      });
+
       const clash = id && storeState.products.find((p) => p.id !== originalId && p.id.toLowerCase() === id.toLowerCase());
       if (clash) errors.push(`ya existe un drop con la referencia ${clash.id}`);
       if (errors.length) throw new Error(errors.join(" · "));
@@ -6510,6 +7046,8 @@
         scarce: Boolean(($("prodScarce") || {}).checked),
         color: val("prodColor"),
         photos: photos.length ? photos : [{ url: "", label: "Vista Frontal" }],
+        stock: stockRaw === "" ? null : Number(stockRaw),
+        variants,
         createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(),
         arrivalAt,
         updatedAt: new Date().toISOString()
@@ -6552,14 +7090,73 @@
       }
     }
 
+    /* Buscador del inventario: nombre, ref (GS-…), marca, categoría o color (también de las variantes) */
+    function adminFilterProducts(query) {
+      const q = fold(query || "").trim();
+      if (!q) return storeState.products;
+      const tokens = q.split(/\s+/).filter(Boolean);
+      return storeState.products.filter((p) => {
+        const colorIds = new Set([p.color].concat((p.variants || []).map((v) => v.color)).filter(Boolean));
+        const hay = fold([p.name, p.id, p.brand, getCategoryLabel(p.category)]
+          .concat(Array.from(colorIds).map((id) => (COLOR_BY_ID.get(id) || {}).label || ""))
+          .concat((p.variants || []).map((v) => `${v.ref} ${v.label}`))
+          .join(" "));
+        return tokens.every((tok) => hay.includes(tok) || Array.from(colorsForQuery(tok)).some((id) => colorIds.has(id)));
+      });
+    }
+
+    /* Piezas rápidas por drop (y por variante) en cada fila del inventario */
+    function stockChipsHtml(item, busy) {
+      const chip = (label, hex, value, key) => `<label class="stock-chip"><span>${hex ? `<i class="stock-dot" style="background: ${hex};"></i>` : ""}${escapeHtml(label)}</span><input type="number" class="stock-input" min="0" max="99999" step="1" inputmode="numeric" placeholder="—" value="${value == null ? "" : value}" data-quick-stock="${escapeHtml(item.id)}" data-quick-variant="${escapeHtml(key)}" aria-label="Piezas de ${escapeHtml(label)}" ${busy} /></label>`;
+      const baseColor = COLOR_BY_ID.get(item.color);
+      const list = [chip(hasVariants(item) ? optionName(getOption(item, "")) : "Piezas", baseColor ? baseColor.hex : "", item.stock, "")];
+      (item.variants || []).forEach((v) => {
+        const c = COLOR_BY_ID.get(v.color);
+        list.push(chip(optionName(getOption(item, v.id)), c ? c.hex : "", v.stock, v.id));
+      });
+      return `<div class="stock-quick">${list.join("")}</div>`;
+    }
+
+    async function handleQuickStock(inp) {
+      const id = inp.dataset.quickStock, vk = inp.dataset.quickVariant || "";
+      const item = findProduct(id);
+      if (!item || ui.busyIds.has(id)) return;
+      const prevRaw = vk ? ((item.variants.find((v) => v.id === vk) || {}).stock) : item.stock;
+      const prev = prevRaw == null ? null : prevRaw;
+      const raw = String(inp.value).trim();
+      const next = raw === "" ? null : (/^\d{1,5}$/.test(raw) ? Number(raw) : NaN);
+      if (Number.isNaN(next)) {
+        inp.value = prev === null ? "" : String(prev);
+        showToast("⚠ Escribe un número entero (0 o más)", { error: true });
+        return;
+      }
+      if (next === prev) return;
+      ui.busyIds.add(id);
+      inp.disabled = true;
+      try {
+        await repo.setStock(id, vk, next);
+        showToast(next === 0 ? `✓ ${id}: sin piezas, se muestra como agotado` : next === null ? `✓ ${id}: sin conteo` : `✓ ${id}: ${next} pieza(s)`);
+      } catch (err) {
+        inp.value = prev === null ? "" : String(prev);
+        showToast(`⚠ No se actualizó ${id}: ${errMsg(err)}`, { error: true });
+      } finally {
+        ui.busyIds.delete(id);
+        inp.disabled = false;
+        refreshAllViews();
+      }
+    }
+
     function renderAdminStockList() {
       const container = $("adminStockList");
       if (!container) return;
       setText("adminStockCount", String(storeState.products.length));
 
       const now = Date.now();
-      const shown = storeState.products.slice(0, ui.adminListLimit);
-      const remaining = storeState.products.length - shown.length;
+      const active = document.activeElement;
+      if (active && active.classList && active.classList.contains("stock-input") && container.contains(active)) return; // no borrar lo que se está escribiendo
+      const matches = adminFilterProducts(ui.adminSearch);
+      const shown = matches.slice(0, ui.adminListLimit);
+      const remaining = matches.length - shown.length;
       const rowsHtml = shown.map((item) => {
         const eff = effectiveStatus(item, now);
         const thumb = item.photos[0] && item.photos[0].url
@@ -6582,8 +7179,9 @@
                   ${escapeHtml(item.name)}
                 </div>
                 <div style="font-size: 0.8rem; color: var(--muted); font-weight: 700;">
-                  ${escapeHtml(priceLabel(item))} · ${item.photos.length} foto(s)${item.status === "coming_soon" && item.arrivalAt > now ? ` · Llega ${escapeHtml(formatArrival(item.arrivalAt))}` : ""}
+                  ${escapeHtml(priceLabel(item))} · ${item.photos.length} foto(s)${hasVariants(item) ? ` · ${item.variants.length} variante(s)` : ""}${item.status === "coming_soon" && item.arrivalAt > now ? ` · Llega ${escapeHtml(formatArrival(item.arrivalAt))}` : ""}
                 </div>
+                ${stockChipsHtml(item, busy)}
               </div>
             </div>
 
@@ -6602,7 +7200,7 @@
       }).join("") + (remaining > 0
         ? `<div style="display: flex; justify-content: center; padding: 0.6rem 0;"><button type="button" class="btn-mini" data-admin-more>Mostrar más (${remaining} restantes)</button></div>`
         : "");
-      setHtmlIfChanged(container, rowsHtml);
+      setHtmlIfChanged(container, rowsHtml || (ui.adminSearch.trim() ? `<p style="color: var(--muted); font-weight: 700; padding: 0.6rem 0;">Sin resultados</p>` : ""));
     }
 
     async function handleQuickStatus(sel) {
@@ -6787,6 +7385,8 @@
         if (item) openCardWithFlash(e.target, item);
       });
       on("productGrid", "click", (e) => {
+        const dot = e.target.closest("[data-variant-pick]");
+        if (dot) { e.stopPropagation(); setCardVariant(dot.dataset.variantItem, dot.dataset.variantPick); return; }
         const card = e.target.closest(".product-card");
         if (!card) return;
         const item = getPublicVisibleProducts().find((p) => p.id === card.dataset.id);
@@ -6800,11 +7400,13 @@
         const t = e.target;
         const sizeBtn = t.closest("[data-pick-size]");
         if (sizeBtn) { modalGalleryState.selectedSize = sizeBtn.dataset.pickSize; updateModalSize(); return; }
+        const varBtn = t.closest("[data-pick-variant]");
+        if (varBtn) { setModalVariant(varBtn.dataset.pickVariant); return; }
         if (t.closest("#galPrevBtn")) { stepGallery(-1); return; }
         if (t.closest("#galNextBtn")) { stepGallery(1); return; }
         if (t.closest("[data-add-cart]")) {
           const cur = modalGalleryState.product;
-          if (cur) addToCart(cur.id, modalGalleryState.selectedSize);
+          if (cur) addToCart(cur.id, modalGalleryState.selectedSize, modalGalleryState.variantKey);
           return;
         }
         const thumb = t.closest("[data-thumb-idx]");
@@ -6935,6 +7537,58 @@
       });
       on("uploadPhotoFiles", "change", handlePhotoFiles);
 
+      // Variantes / colores (delegación)
+      on("addVariantBtn", "click", addDraftVariant);
+      on("uploadVariantFiles", "change", handleVariantPhotoFiles);
+      on("variantBuilderList", "input", (e) => {
+        const t = e.target;
+        const v = draftVariants[Number(t.dataset.variantIdx)];
+        if (!v) return;
+        if (t.dataset.variantField) v[t.dataset.variantField] = t.value;
+        else if (t.dataset.variantPhotoUrl !== undefined) {
+          const ph = v.photos[Number(t.dataset.variantPhotoUrl)];
+          if (ph) ph.url = t.value.trim();
+        }
+      });
+      on("variantBuilderList", "click", (e) => {
+        const t = e.target;
+        const rm = t.closest("[data-variant-remove]");
+        if (rm) { draftVariants.splice(Number(rm.dataset.variantRemove), 1); ui.productFormDirty = true; renderVariantBuilder(); return; }
+        const col = t.closest("[data-variant-color]");
+        if (col) {
+          const v = draftVariants[Number(col.dataset.variantIdx)];
+          if (v) { v.color = col.dataset.variantColor; v.colorManual = true; ui.productFormDirty = true; renderVariantBuilder(); }
+          return;
+        }
+        const up = t.closest("[data-variant-upload]");
+        if (up) {
+          if (ui.processingPhotos) { showToast("Espera a que termine la optimización en curso"); return; }
+          ui.variantUploadIdx = Number(up.dataset.variantUpload);
+          const f = $("uploadVariantFiles");
+          if (f) f.click();
+          return;
+        }
+        const add = t.closest("[data-variant-photo-add]");
+        if (add) {
+          const v = draftVariants[Number(add.dataset.variantPhotoAdd)];
+          if (v) { v.photos.push({ url: "", label: `Vista ${v.photos.length + 1}` }); ui.productFormDirty = true; renderVariantBuilder(); }
+          return;
+        }
+        const del = t.closest("[data-variant-photo-remove]");
+        if (del) {
+          const v = draftVariants[Number(del.dataset.variantIdx)];
+          if (v) { v.photos.splice(Number(del.dataset.variantPhotoRemove), 1); ui.productFormDirty = true; renderVariantBuilder(); }
+        }
+      });
+
+      // Buscador del inventario
+      let adminSearchTimer;
+      on("adminStockSearch", "input", (e) => {
+        clearTimeout(adminSearchTimer);
+        const value = e.target.value;
+        adminSearchTimer = setTimeout(() => { ui.adminSearch = value; ui.adminListLimit = 40; renderAdminStockList(); }, 120);
+      });
+
       // Formularios admin
       on("productAdminForm", "input", () => { ui.productFormDirty = true; });
       on("productAdminForm", "submit", handleProductSubmit);
@@ -6942,6 +7596,8 @@
       on("adminStockList", "change", (e) => {
         const sel = e.target.closest("[data-quick-status]");
         if (sel) handleQuickStatus(sel);
+        const stk = e.target.closest("[data-quick-stock]");
+        if (stk) handleQuickStock(stk);
       });
       on("adminStockList", "click", (e) => {
         const edit = e.target.closest("[data-edit-idx]");
