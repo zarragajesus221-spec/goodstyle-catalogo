@@ -1165,6 +1165,341 @@
       padding: 0.75rem 1rem;
     }
 
+    /* PAGO MÓVIL */
+    .pay-backdrop {
+      z-index: 140;
+    }
+
+    .pay-modal-card {
+      max-width: 520px;
+    }
+
+    .pay-rows {
+      display: grid;
+      gap: 0.5rem;
+      margin: 1rem 0 0.75rem;
+    }
+
+    .pay-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+    }
+
+    .pay-row.amount {
+      background: var(--star);
+    }
+
+    .pay-info {
+      min-width: 0;
+    }
+
+    .pay-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .pay-row.amount .pay-label {
+      color: #111111;
+    }
+
+    .pay-value {
+      display: block;
+      font-size: 1.02rem;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pay-value.is-off {
+      color: var(--accent);
+      font-size: 0.9rem;
+    }
+
+    .pay-copy {
+      flex: none;
+      padding: 0.5rem 0.85rem;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-xs);
+      cursor: pointer;
+      transition: transform 0.15s var(--ease-out), background 0.15s ease, color 0.15s ease;
+    }
+
+    .pay-copy:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      background: var(--star);
+    }
+
+    .pay-copy.copied {
+      background: var(--text);
+      color: var(--star);
+    }
+
+    .pay-copy:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .pay-copy-all {
+      width: 100%;
+      margin-bottom: 1rem;
+      padding: 0.65rem 1rem;
+      font-size: 0.8rem;
+    }
+
+    .pay-drop {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.4rem;
+      padding: 1.1rem 0.9rem;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pay-drop:hover,
+    .pay-drop.drag {
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+
+    .pay-drop.has-file {
+      border-style: solid;
+    }
+
+    .pay-drop:focus-within {
+      outline: 3px solid var(--text);
+      outline-offset: 2px;
+    }
+
+    .pay-drop-icon {
+      font-size: 1.5rem;
+    }
+
+    .pay-file {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    .pay-preview {
+      display: none;
+      grid-template-columns: 76px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.6rem;
+      padding: 0.5rem;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      animation: cartLineIn 0.3s var(--ease-out);
+    }
+
+    .pay-preview img {
+      width: 76px;
+      height: 76px;
+      object-fit: cover;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      background: #ffffff;
+    }
+
+    .pay-preview-name {
+      min-width: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-pay-send {
+      margin-top: 1rem;
+      background: #15803d;
+      padding: 0.95rem 1.2rem;
+      font-size: 0.88rem;
+    }
+
+    .btn-pay-send:hover:not(:disabled) {
+      background: #166534;
+    }
+
+    .btn-pay-send:disabled {
+      background: #d4d4d8;
+      color: #52525b;
+      border-color: #a1a1aa;
+      box-shadow: none;
+      transform: none;
+      cursor: not-allowed;
+    }
+
+    .pay-free {
+      margin-top: 1rem;
+      padding: 0.8rem 1rem;
+      text-align: center;
+      font-family: "Archivo Black", sans-serif;
+      font-size: 1.1rem;
+      line-height: 1.25;
+      color: #111111;
+      background: var(--star);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-xs);
+    }
+
+    .cart-foot .btn-pay {
+      width: 100%;
+      margin-top: 0.3rem;
+      padding: 0.85rem 1rem;
+    }
+
+    .cart-foot .btn-pay:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .pay-wait {
+      position: fixed;
+      inset: 0;
+      z-index: 160;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: #111111;
+      color: #ffffff;
+      text-align: center;
+    }
+
+    .pay-wait.open {
+      display: flex;
+      animation: modalFade 0.25s ease;
+    }
+
+    .pay-wait-inner {
+      width: min(460px, 100%);
+      display: grid;
+      gap: 0.9rem;
+      justify-items: center;
+    }
+
+    .pay-wait-title {
+      font-family: "Archivo Black", sans-serif;
+      font-size: clamp(1.7rem, 7vw, 2.5rem);
+      line-height: 1.1;
+    }
+
+    .pay-wait-sub {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e5e5e5;
+      max-width: 38ch;
+    }
+
+    .pay-wait-bar {
+      width: 100%;
+      height: 10px;
+      border: 1.5px solid #ffffff;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.4rem;
+    }
+
+    .pay-wait-bar span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--star);
+      transition: width 0.25s linear;
+    }
+
+    .pay-wait-count {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--star);
+    }
+
+    .pay-wait-note {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #d4d4d8;
+    }
+
+    .pay-wait-note:empty {
+      display: none;
+    }
+
+    .pay-wait-actions {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 0.4rem;
+    }
+
+    .pay-wait-btn {
+      padding: 0.8rem 1.3rem;
+      font-size: 0.84rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      background: transparent;
+      border: 1.5px solid #ffffff;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-out), background 0.2s ease, color 0.2s ease;
+    }
+
+    .pay-wait-btn:hover {
+      transform: translate(-1px, -1px);
+      background: #ffffff;
+      color: #111111;
+    }
+
+    .pay-wait-btn.primary {
+      background: var(--star);
+      color: #111111;
+      border-color: var(--star);
+    }
+
+    .pay-wait-btn.primary:hover {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+
+    .pay-wait :focus-visible {
+      outline-color: var(--star);
+    }
+
     /* PRONTO EN TIENDA (COMING SOON) */
     .coming-soon-section {
       display: none;
@@ -3374,6 +3709,68 @@
   </div>
 
   <!-- =======================================================================
+       PAGO MÓVIL (SE ABRE CON "PAGAR AQUÍ" EN EL CARRITO)
+       ======================================================================= -->
+  <div class="modal-backdrop pay-backdrop" id="payModal" aria-hidden="true">
+    <div class="modal-card pay-modal-card" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+      <button type="button" class="modal-close" id="payClose" aria-label="Cerrar">✕</button>
+      <div class="modal-scroll">
+        <span class="eyebrow">★ Pagar aquí</span>
+        <h3 class="wholesale-modal-title" id="payModalTitle">Pago Móvil</h3>
+
+        <div class="pay-rows">
+          <div class="pay-row">
+            <div class="pay-info"><span class="pay-label">Documento</span><strong class="pay-value" id="payDocValue"></strong></div>
+            <button type="button" class="pay-copy" data-pay-copy="doc">Copiar</button>
+          </div>
+          <div class="pay-row">
+            <div class="pay-info"><span class="pay-label">Teléfono</span><strong class="pay-value" id="payPhoneValue"></strong></div>
+            <button type="button" class="pay-copy" data-pay-copy="phone">Copiar</button>
+          </div>
+          <div class="pay-row">
+            <div class="pay-info"><span class="pay-label">Banco</span><strong class="pay-value" id="payBankValue"></strong></div>
+            <button type="button" class="pay-copy" data-pay-copy="bank">Copiar</button>
+          </div>
+          <div class="pay-row amount">
+            <div class="pay-info"><span class="pay-label">Monto en Bs</span><strong class="pay-value" id="payAmountValue"></strong></div>
+            <button type="button" class="pay-copy" data-pay-copy="amount">Copiar</button>
+          </div>
+        </div>
+        <button type="button" class="btn-outline pay-copy-all" data-pay-copy="all">Copiar todo</button>
+
+        <label class="pay-drop" id="payDrop" for="payFile">
+          <span class="pay-drop-icon" aria-hidden="true">📎</span>
+          <span>Adjunta aquí el capture del pago móvil o presiona aquí para subir el capture del pago móvil</span>
+          <input type="file" id="payFile" class="pay-file" accept="image/*" />
+        </label>
+        <div class="pay-preview" id="payPreview">
+          <img id="payPreviewImg" alt="Capture del pago móvil" />
+          <span class="pay-preview-name" id="payPreviewName"></span>
+          <button type="button" class="btn-mini danger" id="payRemove">Quitar</button>
+        </div>
+
+        <button type="button" class="btn-whatsapp btn-pay-send" id="paySend" disabled>Consultar pago en WhatsApp</button>
+        <p class="pay-free">Delivery totalmente gratis 🤟🏼</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE ESPERA ANTES DE ABRIR WHATSAPP -->
+  <div class="pay-wait" id="payWait" role="dialog" aria-modal="true" aria-labelledby="payWaitTitle" aria-hidden="true">
+    <div class="pay-wait-inner">
+      <h2 class="pay-wait-title" id="payWaitTitle">Gracias por preferirnos 🤟🏼</h2>
+      <p class="pay-wait-sub">Será dirigido a WhatsApp y comunicado con nosotros mientras comprobamos su pago</p>
+      <div class="pay-wait-bar" aria-hidden="true"><span id="payWaitBar"></span></div>
+      <p class="pay-wait-count" id="payWaitCount" aria-live="polite"></p>
+      <p class="pay-wait-note" id="payWaitNote"></p>
+      <div class="pay-wait-actions">
+        <button type="button" class="pay-wait-btn" id="payWaitCancel">Cancelar</button>
+        <button type="button" class="pay-wait-btn primary" id="payWaitNow">Enviar ya</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
        MODAL PEDIDO AL MAYOR (ZOOM / MRW → WHATSAPP)
        ======================================================================= -->
   <div class="modal-backdrop" id="wholesaleModal" aria-hidden="true">
@@ -3707,6 +4104,21 @@
                 <label>Usuario Instagram</label>
                 <input type="text" id="cfgInstagram" />
               </div>
+
+              <div class="form-field">
+                <label>Pago móvil · Documento</label>
+                <input type="text" id="cfgPmDocumento" placeholder="V-12345678" maxlength="30" autocomplete="off" />
+              </div>
+
+              <div class="form-field">
+                <label>Pago móvil · Teléfono</label>
+                <input type="text" id="cfgPmTelefono" placeholder="04120000000" maxlength="18" inputmode="tel" autocomplete="off" />
+              </div>
+
+              <div class="form-field full">
+                <label>Pago móvil · Banco</label>
+                <input type="text" id="cfgPmBanco" placeholder="Banco de Venezuela (0102)" maxlength="60" autocomplete="off" />
+              </div>
             </div>
 
             <div style="display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap;">
@@ -3772,6 +4184,8 @@
       // Hash SHA-256 (hex en minúsculas) de la clave del panel admin. La clave NO está escrita en el código.
       // Para cambiarla: en la consola del navegador ejecuta  await sha256Hex("tu-clave-nueva")  y pega aquí el resultado.
       ADMIN_PASSWORD_SHA256: "2109197c152db7084e3eeec00c300c619cd96b81c97982210f626bf1eafbc566",
+      // Segundos de la pantalla de espera antes de abrir WhatsApp (después de subir el capture del pago móvil)
+      PAY_WAIT_SECONDS: 30,
       FIRESTORE_COLLECTION: "goodstyle_catalog",
       FIRESTORE_DOC_ID: "store_state_v1",       // Documento legado v1 (solo se lee para migrar)
       SETTINGS_DOC_ID: "store_settings_v2",     // Configuración general (WhatsApp, textos, redes)
@@ -4006,7 +4420,10 @@
         locLine1: "CC - SHOPPING CENTER",
         locLine2: "PISO 1, LOCAL 32",
         tiktok: "@_goostyle",
-        instagram: "@_goodstyle.vzz"
+        instagram: "@_goodstyle.vzz",
+        pmDocumento: "",
+        pmTelefono: "",
+        pmBanco: ""
       },
       products: [
         {
@@ -5417,6 +5834,7 @@
       if (isAdminRoute()) {
         closeModal();
         closeWholesale();
+        closePay();
         closeCart();
         publicApp.classList.add("hidden");
         adminApp.classList.add("active");
@@ -5502,7 +5920,7 @@
 
     /* Bloquea el scroll del fondo mientras haya un modal o el carrito abierto */
     function syncBodyLock() {
-      const lock = isModalOpen() || isWholesaleOpen() || isCartOpen();
+      const lock = isModalOpen() || isWholesaleOpen() || isCartOpen() || isPayOpen() || isPayWaiting();
       const b = document.body;
       if (lock === b.classList.contains("scroll-locked")) return;
       if (lock) {
@@ -5861,7 +6279,7 @@
         <div class="cart-row"><span>Tasa BCV aplicada</span><span>${c.rate ? escapeHtml(formatRate(c.rate)) : "No disponible"}</span></div>
         <div class="cart-row total"><span>Total a pagar</span><span>${c.totalBs !== null ? escapeHtml(formatBs(c.totalBs)) : "—"}</span></div>
         ${notes.length ? `<p class="cart-note">${notes.join(" ")}</p>` : ""}
-        <button type="button" class="btn-whatsapp" data-cart-send ${c.pieces > 0 && c.ready ? "" : "disabled"}>Enviar pedido por WhatsApp ↗</button>`);
+        <button type="button" class="btn-primary btn-pay" data-cart-send ${c.pieces > 0 && c.ready ? "" : "disabled"}>Pagar aquí</button>`);
     }
 
     function openCart() {
@@ -5895,33 +6313,244 @@
       cartOpener = null;
     }
 
-    function buildCartMessage(c, withPhotos) {
-      const lines = [`${waGreeting()} Quiero hacer este pedido de Good Style:`, ""];
-      c.rows.filter((r) => r.state === "ok").forEach((r, i) => {
-        const unit = r.usd !== null ? `${formatUsd(r.usd)}${c.rate ? ` (${formatBs(r.usd * c.rate)})` : ""} c/u` : "precio por confirmar";
-        const colorTxt = r.line.variant ? `, color ${optionName(r.opt)}` : "";
-        lines.push(`${i + 1}) *${r.p.name}* (${r.p.brand} · ${r.line.variant ? r.opt.ref : r.p.id}) — talla ${r.line.size}${colorTxt}, ${r.line.qty} ${r.line.qty === 1 ? "pieza" : "piezas"}`);
-        lines.push(`   ${unit}`);
-        const img = withPhotos ? getShareImageUrl(r.p, r.opt) : "";
-        if (img) lines.push(`   Foto: ${img}`);
-      });
-      lines.push("", `Subtotal: ${formatUsd(c.subtotal)}`);
-      if (c.rate) lines.push(`Total a pagar: ${formatBs(c.totalBs)} (tasa BCV: ${formatRate(c.rate)})`);
-      else lines.push("El total en Bs. me lo confirman por aquí, que no pude ver la tasa BCV.");
-      if (c.unpriced) lines.push(`Ojo: ${c.unpriced} pieza(s) no tienen precio y no están sumadas.`);
-      lines.push("", "¿Me confirman disponibilidad y cómo coordinamos el pago y la entrega? ¡Gracias!");
+    /* ---- PAGO MÓVIL: datos para copiar, capture del pago y envío a WhatsApp ------------------------
+       "Pagar aquí" abre este panel. El botón de WhatsApp se activa al subir el capture; luego hay una
+       pantalla de espera (APP_CONFIG.PAY_WAIT_SECONDS) y se comparte imagen + mensaje con Web Share
+       (si el dispositivo lo permite) o se abre wa.me con el mensaje listo. */
+    const pay = { file: null, shareFile: null, previewUrl: "", phase: "idle", deadline: 0, total: 0, timer: null, message: "", canShare: false };
+    const PAY_MAX_BYTES = 12 * 1024 * 1024;
+    const isPayOpen = () => Boolean($("payModal") && $("payModal").classList.contains("open"));
+    const isPayWaiting = () => pay.phase !== "idle";
+    let payOpener = null;
+
+    /* 19000 → "19.000" · 9397.55 → "9.397,55" (sin ceros de más) */
+    const plainBs = (n) => formatNumberEs(Math.round(n * 100) / 100, 2).replace(/,00$/, "");
+    /* Para pegar en la app del banco: sin puntos de miles y con coma decimal */
+    const payAmountCopy = (n) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",");
+
+    function goToUrl(url) { window.location.assign(url); }
+
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+      } catch (e) { /* cae al método clásico */ }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.cssText = "position: fixed; top: 0; left: 0; opacity: 0;";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand && document.execCommand("copy");
+        ta.remove();
+        return Boolean(ok);
+      } catch (e) { return false; }
+    }
+
+    function payCopyValue(kind, c) {
+      const s = storeState.settings;
+      const amount = c && c.totalBs > 0 ? payAmountCopy(c.totalBs) : "";
+      if (kind === "doc") return s.pmDocumento;
+      if (kind === "phone") return s.pmTelefono;
+      if (kind === "bank") return s.pmBanco;
+      if (kind === "amount") return amount;
+      const lines = [];
+      if (s.pmDocumento) lines.push(`Documento: ${s.pmDocumento}`);
+      if (s.pmTelefono) lines.push(`Teléfono: ${s.pmTelefono}`);
+      if (s.pmBanco) lines.push(`Banco: ${s.pmBanco}`);
+      if (amount) lines.push(`Monto en Bs: ${amount}`);
       return lines.join("\n");
     }
 
-    function handleCartSend() {
+    function renderPay() {
+      const s = storeState.settings, c = computeCart();
+      const set = (id, text, off) => { const el = $(id); if (el) { el.textContent = text; el.classList.toggle("is-off", Boolean(off)); } };
+      set("payDocValue", s.pmDocumento || "Por configurar", !s.pmDocumento);
+      set("payPhoneValue", s.pmTelefono ? "Número de GoodStyle" : "Por configurar", !s.pmTelefono);
+      set("payBankValue", s.pmBanco || "Por configurar", !s.pmBanco);
+      set("payAmountValue", c.totalBs > 0 ? formatBs(c.totalBs) : "No disponible", !(c.totalBs > 0));
+      document.querySelectorAll("[data-pay-copy]").forEach((b) => { b.disabled = !payCopyValue(b.dataset.payCopy, c); });
+      const send = $("paySend");
+      if (send) send.disabled = !pay.file || !(c.totalBs > 0) || c.pieces === 0;
+    }
+
+    async function handlePayCopy(btn) {
+      const kind = btn.dataset.payCopy;
+      const value = payCopyValue(kind, computeCart());
+      if (!value) { showToast("⚠ Ese dato aún no está configurado", { error: true }); return; }
+      const ok = await copyText(value);
+      if (!ok) { showToast("⚠ No se pudo copiar; mantén presionado el dato para copiarlo", { error: true }); return; }
+      const label = btn.textContent;
+      btn.textContent = "¡Copiado!";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = label; btn.classList.remove("copied"); }, 1600);
+    }
+
+    function openPay() {
       const c = computeCart();
-      if (!c.ready || c.pieces === 0) { showToast("⚠ No hay piezas disponibles para enviar", { error: true }); return; }
-      let msg = buildCartMessage(c, true);
-      if (encodeURIComponent(msg).length > 7000) { msg = buildCartMessage(c, false); log.warn("carrito", "Mensaje largo: se omiten los enlaces de fotos"); }
-      if (encodeURIComponent(msg).length > 7000) { showToast("⚠ El pedido es demasiado largo para un solo mensaje. Quita algunas piezas.", { error: true }); return; }
-      openExternal(buildWhatsAppUrl(msg));
-      log.info("carrito", "Pedido enviado a WhatsApp", { piezas: c.pieces, subtotalUSD: c.subtotal });
-      showToast("✓ Abriendo WhatsApp con tu pedido…");
+      if (!c.ready || c.pieces === 0) { showToast("⚠ No hay piezas disponibles para pagar", { error: true }); return; }
+      if (!c.rate) { showToast("⚠ La tasa BCV no está disponible ahora; inténtalo en un momento", { error: true }); return; }
+      if (!(c.totalBs > 0)) { showToast("⚠ Las piezas no tienen precio; consúltalas por WhatsApp", { error: true }); return; }
+      const m = $("payModal");
+      if (!m) return;
+      payOpener = document.activeElement;
+      renderPay();
+      const sc = m.querySelector(".modal-scroll");
+      if (sc) sc.scrollTop = 0;
+      m.classList.add("open");
+      m.setAttribute("aria-hidden", "false");
+      syncBodyLock();
+      setTimeout(() => { const x = $("payClose"); if (x && isPayOpen()) x.focus({ preventScroll: true }); }, 60);
+    }
+
+    function closePay() {
+      closePayWait(true);
+      const m = $("payModal");
+      if (!m) return;
+      const wasOpen = m.classList.contains("open");
+      m.classList.remove("open");
+      m.setAttribute("aria-hidden", "true");
+      syncBodyLock();
+      if (wasOpen && payOpener && payOpener.focus) { try { payOpener.focus({ preventScroll: true }); } catch (e) {} }
+      payOpener = null;
+    }
+
+    function makeShareFile(file) {
+      const ext = String(file.type || "image/png").split("/")[1] || "png";
+      const clean = ext.replace("jpeg", "jpg").replace(/[^a-z0-9]/gi, "") || "png";
+      try { return new File([file], `capture-pago.${clean}`, { type: file.type || "image/png" }); } catch (e) { return file; }
+    }
+
+    function canShareFiles(file) {
+      try { return typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] }); }
+      catch (e) { return false; }
+    }
+
+    function clearPayFile(silent) {
+      if (pay.previewUrl) { try { URL.revokeObjectURL(pay.previewUrl); } catch (e) {} }
+      pay.file = null; pay.shareFile = null; pay.previewUrl = "";
+      const input = $("payFile"), prev = $("payPreview"), drop = $("payDrop"), img = $("payPreviewImg");
+      if (input) input.value = "";
+      if (img) { img.onerror = null; img.removeAttribute("src"); }
+      if (prev) prev.style.display = "none";
+      if (drop) drop.classList.remove("has-file");
+      if (!silent) renderPay();
+    }
+
+    function setPayFile(file) {
+      if (!file) return;
+      if (!/^image\//i.test(file.type || "") && !/\.(png|jpe?g|webp|gif|bmp|heic|heif|avif)$/i.test(file.name || "")) { showToast("⚠ Sube una imagen (el capture del pago)", { error: true }); return; }
+      if (file.size > PAY_MAX_BYTES) { showToast(`⚠ La imagen pesa ${formatBytes(file.size)}; el máximo es ${formatBytes(PAY_MAX_BYTES)}`, { error: true }); return; }
+      clearPayFile(true);
+      pay.file = file;
+      pay.shareFile = makeShareFile(file);
+      try { pay.previewUrl = URL.createObjectURL(file); } catch (e) { pay.previewUrl = ""; }
+      const img = $("payPreviewImg");
+      if (img) {
+        img.onerror = () => { if (pay.file === file) { showToast("⚠ No se pudo mostrar esa imagen. Usa un capture en PNG o JPG", { error: true }); clearPayFile(); } };
+        img.src = pay.previewUrl;
+      }
+      setText("payPreviewName", file.name || "capture");
+      const prev = $("payPreview"), drop = $("payDrop");
+      if (prev) prev.style.display = "grid";
+      if (drop) drop.classList.add("has-file");
+      log.info("pago", "Capture adjunto", { nombre: file.name, bytes: file.size, tipo: file.type });
+      renderPay();
+    }
+
+    /* Mensaje exacto: saludo, una línea por prenda y el monto en Bs al final */
+    function buildPayMessage(c) {
+      const lines = ["Hola gente de *GoodStyle*, Me llevo esto para mi closet"];
+      c.rows.filter((r) => r.state === "ok").forEach((r, i) => {
+        const variantTxt = r.line.variant && r.opt ? `, ${optionName(r.opt)}` : "";
+        const qtyTxt = r.line.qty > 1 ? ` x${r.line.qty}` : "";
+        const price = r.usd !== null ? `${plainBs(r.usd * r.line.qty * c.rate)}bs` : "precio por confirmar";
+        lines.push(`${i + 1}. ${r.p.name} (talla ${r.line.size}${variantTxt})${qtyTxt}, ${price}`);
+      });
+      if (c.unpriced) lines.push(`Pendiente por confirmar: ${c.unpriced} pieza(s) sin precio`);
+      lines.push(`Adjunte el comprobante de pago por; ${plainBs(c.totalBs)}`);
+      return lines.join("\n");
+    }
+
+    /* ---- pantalla de espera ---- */
+    function setPayPhase(phase, countText) {
+      pay.phase = phase;
+      const wait = $("payWait"), cancel = $("payWaitCancel"), now = $("payWaitNow");
+      if (!wait) return;
+      const open = phase !== "idle";
+      wait.classList.toggle("open", open);
+      wait.setAttribute("aria-hidden", open ? "false" : "true");
+      if (phase === "waiting") { if (cancel) cancel.textContent = "Cancelar"; if (now) now.textContent = "Enviar ya"; }
+      else if (phase === "ready") { if (cancel) cancel.textContent = "Volver"; if (now) now.textContent = "Enviar a WhatsApp"; }
+      else if (phase === "sent") { if (cancel) cancel.textContent = "Volver"; if (now) now.textContent = "Abrir WhatsApp"; }
+      if (countText !== undefined) setText("payWaitCount", countText);
+      syncBodyLock();
+    }
+
+    function stopPayTimer() { if (pay.timer) { clearInterval(pay.timer); pay.timer = null; } }
+
+    function closePayWait(silent) {
+      stopPayTimer();
+      if (pay.phase === "idle") return;
+      setPayPhase("idle");
+      if (!silent) { const b = $("paySend"); if (b && isPayOpen()) b.focus({ preventScroll: true }); }
+    }
+
+    function tickPayWait() {
+      if (pay.phase !== "waiting") return;
+      const left = pay.deadline - Date.now();
+      const pct = pay.total > 0 ? Math.min(100, Math.max(0, 100 - (left / pay.total) * 100)) : 100;
+      const bar = $("payWaitBar");
+      if (bar) bar.style.width = `${pct}%`;
+      setText("payWaitCount", `Enviando en ${Math.ceil(Math.max(0, left) / 1000)} s`);
+      if (left <= 0) dispatchPay(false);
+    }
+
+    function startPayWait() {
+      if (pay.phase !== "idle") return;
+      if (!pay.file) { showToast("⚠ Primero sube el capture del pago móvil", { error: true }); return; }
+      const c = computeCart();
+      if (!c.ready || c.pieces === 0 || !c.rate || !(c.totalBs > 0)) { showToast("⚠ No se pudo calcular el monto del pedido", { error: true }); return; }
+      pay.message = buildPayMessage(c);
+      pay.canShare = canShareFiles(pay.shareFile);
+      const secs = Number(APP_CONFIG.PAY_WAIT_SECONDS);
+      pay.total = (Number.isFinite(secs) && secs >= 0 ? secs : 30) * 1000;
+      pay.deadline = Date.now() + pay.total;
+      const bar = $("payWaitBar");
+      if (bar) bar.style.width = "0%";
+      setText("payWaitNote", pay.canShare ? "" : "Cuando se abra WhatsApp, adjunta el capture que subiste.");
+      setPayPhase("waiting", "");
+      log.info("pago", "Pantalla de espera iniciada", { segundos: pay.total / 1000, compartirArchivo: pay.canShare });
+      tickPayWait();
+      if (pay.phase === "waiting") pay.timer = setInterval(tickPayWait, 250);
+      const cancel = $("payWaitCancel");
+      if (cancel) setTimeout(() => cancel.focus({ preventScroll: true }), 60);
+    }
+
+    /* Envía el pedido. Los navegadores solo dejan compartir archivos tras un toque del usuario:
+       si la espera termina sola y el navegador lo rechaza, queda el botón "Enviar a WhatsApp". */
+    async function dispatchPay(gesture) {
+      stopPayTimer();
+      const bar = $("payWaitBar");
+      if (bar) bar.style.width = "100%";
+      const msg = pay.message;
+      if (pay.canShare && pay.shareFile) {
+        try {
+          await navigator.share({ files: [pay.shareFile], text: msg });
+          log.info("pago", "Pedido compartido con el capture");
+          setPayPhase("sent", "Listo ✓ Ya puedes volver al catálogo.");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") { setPayPhase("ready", "Envío cancelado. Toca para intentarlo de nuevo."); return; }
+          log.warn("pago", "Web Share no se pudo usar", errMsg(err));
+          if (!gesture) { setPayPhase("ready", "Toca el botón para enviar el capture por WhatsApp."); return; }
+        }
+      }
+      const url = buildWhatsAppUrl(msg);
+      log.info("pago", "Abriendo WhatsApp con el mensaje", { conCapture: false });
+      setPayPhase("sent", "Listo. Si WhatsApp no se abrió, toca «Abrir WhatsApp».");
+      if (gesture) openExternal(url); else goToUrl(url);
     }
 
     function handleCartClick(e) {
@@ -5932,7 +6561,7 @@
       else if (dec !== null && cart[dec]) { cart[dec].qty = Math.max(1, cart[dec].qty - 1); }
       else if (rem !== null && cart[rem]) { cart.splice(rem, 1); }
       else if (t.closest("[data-cart-clear]")) { if (!confirm("¿Vaciar todo el carrito?")) return; cart = []; }
-      else if (t.closest("[data-cart-send]")) { handleCartSend(); return; }
+      else if (t.closest("[data-cart-send]")) { openPay(); return; }
       else if (t.closest("[data-cart-close]")) { closeCart(); return; }
       else return;
       saveCart();
@@ -7262,6 +7891,9 @@
       set("cfgLocLine2", s.locLine2);
       set("cfgTiktok", s.tiktok);
       set("cfgInstagram", s.instagram);
+      set("cfgPmDocumento", s.pmDocumento);
+      set("cfgPmTelefono", s.pmTelefono);
+      set("cfgPmBanco", s.pmBanco);
       const bcvInput = $("bcvManualInput");
       if (bcvInput && document.activeElement !== bcvInput) bcvInput.value = s.bcvManualRate ? String(s.bcvManualRate).replace(".", ",") : "";
     }
@@ -7275,6 +7907,9 @@
         showToast("⚠ Número de WhatsApp inválido: solo dígitos con código de país, sin 0 inicial (8 a 15 dígitos). Ej: 584121234567", { error: true });
         return;
       }
+      const pmRaw = val("cfgPmTelefono");
+      const pmPhone = pmRaw ? normalizePhoneVE(pmRaw) : "";
+      if (pmRaw && !pmPhone) { showToast("⚠ Teléfono de pago móvil inválido. Ejemplo: 04120000000", { error: true }); return; }
       const settings = normalizeSettings({
         whatsappNumber: phone,
         shippingTitle: val("cfgShippingTitle"), shippingDesc: val("cfgShippingDesc"),
@@ -7282,6 +7917,7 @@
         mainQuote: val("cfgMainQuote"), manifestoSub: val("cfgManifestoSub"),
         locLine1: val("cfgLocLine1"), locLine2: val("cfgLocLine2"),
         tiktok: val("cfgTiktok"), instagram: val("cfgInstagram"),
+        pmDocumento: val("cfgPmDocumento"), pmTelefono: pmPhone || "", pmBanco: val("cfgPmBanco"),
         categories: getCategories(),
         bcvManualRate: storeState.settings.bcvManualRate,
         bcvManualAt: storeState.settings.bcvManualAt
@@ -7338,6 +7974,7 @@
       safeRun(renderProducts, "catálogo");
       safeRun(renderComingSoon, "pronto en tienda");
       safeRun(renderCart, "carrito");
+      if (isPayOpen()) safeRun(renderPay, "pago móvil");
       if (isAdminVisible()) {
         safeRun(renderBcvAdmin, "tasa BCV (admin)");
         safeRun(renderAdminStockList, "listado admin");
@@ -7426,6 +8063,8 @@
         if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy)) stepGallery(dx < 0 ? 1 : -1);
       }, { passive: true });
       document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && isPayWaiting()) { closePayWait(); return; }
+        if (e.key === "Escape" && isPayOpen()) { closePay(); return; }
         if (e.key === "Escape" && isColorPanelOpen()) { setColorPanel(false); return; }
         if (e.key === "Escape" && isCartOpen()) { closeCart(); return; }
         if (e.key === "Escape" && isWholesaleOpen()) { closeWholesale(); return; }
@@ -7638,6 +8277,25 @@
       });
       on("prodColorDetectBtn", "click", handleDetectColor);
       on("detectColorsBtn", "click", detectMissingColors);
+
+      // Pago móvil
+      on("payClose", "click", closePay);
+      on("payModal", "click", (e) => {
+        if (e.target === e.currentTarget) { closePay(); return; }
+        const b = e.target.closest("[data-pay-copy]");
+        if (b && !b.disabled) handlePayCopy(b);
+      });
+      on("payFile", "change", (e) => { const f = e.target.files && e.target.files[0]; if (f) setPayFile(f); });
+      on("payRemove", "click", () => clearPayFile());
+      on("paySend", "click", startPayWait);
+      on("payWaitCancel", "click", () => closePayWait());
+      on("payWaitNow", "click", () => dispatchPay(true));
+      const drop = $("payDrop");
+      if (drop) {
+        ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
+        ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("drag"); }));
+        drop.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) setPayFile(f); });
+      }
 
       // Carrito y tasa BCV
       on("cartFab", "click", openCart);
