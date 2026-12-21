@@ -1386,7 +1386,7 @@
       cursor: not-allowed;
     }
 
-    .pay-wait {
+    .pay-thanks {
       position: fixed;
       inset: 0;
       z-index: 160;
@@ -1397,72 +1397,74 @@
       background: #111111;
       color: #ffffff;
       text-align: center;
+      opacity: 1;
     }
 
-    .pay-wait.open {
+    .pay-thanks.open {
       display: flex;
-      animation: modalFade 0.25s ease;
     }
 
-    .pay-wait-inner {
-      width: min(460px, 100%);
+    .pay-thanks.fading {
+      opacity: 0;
+      transition-property: opacity;
+      transition-timing-function: linear;
+    }
+
+    .pay-confetti {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .pay-thanks-inner {
+      position: relative;
+      z-index: 1;
+      width: min(480px, 100%);
       display: grid;
       gap: 0.9rem;
       justify-items: center;
     }
 
-    .pay-wait-title {
+    .pay-thanks-title {
       font-family: "Archivo Black", sans-serif;
-      font-size: clamp(1.7rem, 7vw, 2.5rem);
-      line-height: 1.1;
+      font-size: clamp(2rem, 9vw, 3.2rem);
+      line-height: 1.08;
+      animation: thanksPop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
     }
 
-    .pay-wait-sub {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #e5e5e5;
-      max-width: 38ch;
+    @keyframes thanksPop {
+      from { opacity: 0; transform: scale(0.55); }
+      to { opacity: 1; transform: scale(1); }
     }
 
-    .pay-wait-bar {
-      width: 100%;
-      height: 10px;
-      border: 1.5px solid #ffffff;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 0.4rem;
-    }
-
-    .pay-wait-bar span {
-      display: block;
-      height: 100%;
-      width: 0;
-      background: var(--star);
-      transition: width 0.25s linear;
-    }
-
-    .pay-wait-count {
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      color: var(--star);
-    }
-
-    .pay-wait-note {
+    .pay-thanks-note {
       font-size: 0.85rem;
       font-weight: 600;
       color: #d4d4d8;
     }
 
-    .pay-wait-note:empty {
+    .pay-thanks-count {
+      font-weight: 800;
+      color: var(--star);
+    }
+
+    .pay-thanks-note:empty,
+    .pay-thanks-count:empty {
       display: none;
     }
 
-    .pay-wait-actions {
-      display: flex;
+    .pay-thanks-actions {
+      display: none;
       gap: 0.6rem;
       flex-wrap: wrap;
       justify-content: center;
       margin-top: 0.4rem;
+    }
+
+    .pay-thanks.is-ready .pay-thanks-actions {
+      display: flex;
     }
 
     .pay-wait-btn {
@@ -1496,8 +1498,35 @@
       border-color: #ffffff;
     }
 
-    .pay-wait :focus-visible {
+    .pay-thanks :focus-visible {
       outline-color: var(--star);
+    }
+
+    .pay-alert {
+      margin-top: 1rem;
+      padding: 0.8rem 0.9rem;
+      text-align: center;
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.35;
+      color: #d40000;
+      background: #fff1f1;
+      border: 1.5px solid #d40000;
+      border-radius: var(--radius-sm);
+    }
+
+    .pay-alert + .pay-free {
+      margin-top: 0.6rem;
+    }
+
+    .btn-pay-single {
+      width: 100%;
+      background: var(--star);
+      color: #111111;
+    }
+
+    .btn-pay-single:hover:not(:disabled) {
+      background: #ffffff;
     }
 
     /* PRONTO EN TIENDA (COMING SOON) */
@@ -3750,22 +3779,22 @@
         </div>
 
         <button type="button" class="btn-whatsapp btn-pay-send" id="paySend" disabled>Consultar pago en WhatsApp</button>
+        <p class="pay-alert">por favor tomé capture del pago móvil para poder verificar su compra y nos la envía al chat que será dirigido</p>
         <p class="pay-free">Delivery totalmente gratis 🤟🏼</p>
       </div>
     </div>
   </div>
 
-  <!-- PANTALLA DE ESPERA ANTES DE ABRIR WHATSAPP -->
-  <div class="pay-wait" id="payWait" role="dialog" aria-modal="true" aria-labelledby="payWaitTitle" aria-hidden="true">
-    <div class="pay-wait-inner">
-      <h2 class="pay-wait-title" id="payWaitTitle">Gracias por preferirnos 🤟🏼</h2>
-      <p class="pay-wait-sub">Será dirigido a WhatsApp y comunicado con nosotros mientras comprobamos su pago</p>
-      <div class="pay-wait-bar" aria-hidden="true"><span id="payWaitBar"></span></div>
-      <p class="pay-wait-count" id="payWaitCount" aria-live="polite"></p>
-      <p class="pay-wait-note" id="payWaitNote"></p>
-      <div class="pay-wait-actions">
-        <button type="button" class="pay-wait-btn" id="payWaitCancel">Cancelar</button>
-        <button type="button" class="pay-wait-btn primary" id="payWaitNow">Enviar ya</button>
+  <!-- AGRADECIMIENTO CON CONFETI (SE DESVANECE Y ABRE WHATSAPP) -->
+  <div class="pay-thanks" id="payThanks" role="dialog" aria-modal="true" aria-labelledby="payThanksTitle" aria-hidden="true">
+    <canvas class="pay-confetti" id="payConfetti" aria-hidden="true"></canvas>
+    <div class="pay-thanks-inner">
+      <h2 class="pay-thanks-title" id="payThanksTitle">Gracias por preferirnos🤟🏼</h2>
+      <p class="pay-thanks-note" id="payThanksNote"></p>
+      <p class="pay-thanks-count" id="payThanksCount" aria-live="polite"></p>
+      <div class="pay-thanks-actions">
+        <button type="button" class="pay-wait-btn" id="payThanksBack">Volver</button>
+        <button type="button" class="pay-wait-btn primary" id="payThanksNow">Enviar a WhatsApp</button>
       </div>
     </div>
   </div>
@@ -4184,8 +4213,10 @@
       // Hash SHA-256 (hex en minúsculas) de la clave del panel admin. La clave NO está escrita en el código.
       // Para cambiarla: en la consola del navegador ejecuta  await sha256Hex("tu-clave-nueva")  y pega aquí el resultado.
       ADMIN_PASSWORD_SHA256: "2109197c152db7084e3eeec00c300c619cd96b81c97982210f626bf1eafbc566",
-      // Segundos de la pantalla de espera antes de abrir WhatsApp (después de subir el capture del pago móvil)
-      PAY_WAIT_SECONDS: 30,
+      // Agradecimiento al pulsar "Consultar pago en WhatsApp": segundos con el confeti a la vista antes de
+      // empezar a desvanecerse, y segundos que dura el desvanecimiento. Al terminar se abre WhatsApp.
+      PAY_HOLD_SECONDS: 0.8,
+      PAY_FADE_SECONDS: 4,
       FIRESTORE_COLLECTION: "goodstyle_catalog",
       FIRESTORE_DOC_ID: "store_state_v1",       // Documento legado v1 (solo se lee para migrar)
       SETTINGS_DOC_ID: "store_settings_v2",     // Configuración general (WhatsApp, textos, redes)
@@ -6175,11 +6206,16 @@
     }
 
     function computeCart() {
+      return computeLines(cart);
+    }
+
+    /* Mismas reglas para el carrito y para el pago de una sola prenda */
+    function computeLines(lines) {
       const visible = getPublicVisibleProducts();
       const ready = !(app.loading && visible.length === 0);
       const byId = new Map(visible.map((p) => [p.id, p]));
       let pieces = 0, subtotal = 0, unpriced = 0;
-      const rows = cart.map((line, idx) => {
+      const rows = lines.map((line, idx) => {
         const p = byId.get(line.id);
         const vk = line.variant || "";
         const variantGone = Boolean(p && vk && !(p.variants || []).some((v) => v.id === vk));
@@ -6315,9 +6351,9 @@
 
     /* ---- PAGO MÓVIL: datos para copiar, capture del pago y envío a WhatsApp ------------------------
        "Pagar aquí" abre este panel. El botón de WhatsApp se activa al subir el capture; luego hay una
-       pantalla de espera (APP_CONFIG.PAY_WAIT_SECONDS) y se comparte imagen + mensaje con Web Share
+       agradecimiento con confeti que se desvanece (APP_CONFIG.PAY_FADE_SECONDS) y se comparte imagen + mensaje con Web Share
        (si el dispositivo lo permite) o se abre wa.me con el mensaje listo. */
-    const pay = { file: null, shareFile: null, previewUrl: "", phase: "idle", deadline: 0, total: 0, timer: null, message: "", canShare: false };
+    const pay = { file: null, shareFile: null, previewUrl: "", single: null, phase: "idle", holdTimer: null, fadeTimer: null, raf: 0, message: "", canShare: false };
     const PAY_MAX_BYTES = 12 * 1024 * 1024;
     const isPayOpen = () => Boolean($("payModal") && $("payModal").classList.contains("open"));
     const isPayWaiting = () => pay.phase !== "idle";
@@ -6363,11 +6399,13 @@
       return lines.join("\n");
     }
 
+    const payOrder = () => (pay.single ? computeLines([pay.single]) : computeCart());
+
     function renderPay() {
-      const s = storeState.settings, c = computeCart();
+      const s = storeState.settings, c = payOrder();
       const set = (id, text, off) => { const el = $(id); if (el) { el.textContent = text; el.classList.toggle("is-off", Boolean(off)); } };
       set("payDocValue", s.pmDocumento || "Por configurar", !s.pmDocumento);
-      set("payPhoneValue", s.pmTelefono ? "Número de GoodStyle" : "Por configurar", !s.pmTelefono);
+      set("payPhoneValue", s.pmTelefono || "Por configurar", !s.pmTelefono);
       set("payBankValue", s.pmBanco || "Por configurar", !s.pmBanco);
       set("payAmountValue", c.totalBs > 0 ? formatBs(c.totalBs) : "No disponible", !(c.totalBs > 0));
       document.querySelectorAll("[data-pay-copy]").forEach((b) => { b.disabled = !payCopyValue(b.dataset.payCopy, c); });
@@ -6377,7 +6415,7 @@
 
     async function handlePayCopy(btn) {
       const kind = btn.dataset.payCopy;
-      const value = payCopyValue(kind, computeCart());
+      const value = payCopyValue(kind, payOrder());
       if (!value) { showToast("⚠ Ese dato aún no está configurado", { error: true }); return; }
       const ok = await copyText(value);
       if (!ok) { showToast("⚠ No se pudo copiar; mantén presionado el dato para copiarlo", { error: true }); return; }
@@ -6387,14 +6425,21 @@
       setTimeout(() => { btn.textContent = label; btn.classList.remove("copied"); }, 1600);
     }
 
-    function openPay() {
-      const c = computeCart();
-      if (!c.ready || c.pieces === 0) { showToast("⚠ No hay piezas disponibles para pagar", { error: true }); return; }
-      if (!c.rate) { showToast("⚠ La tasa BCV no está disponible ahora; inténtalo en un momento", { error: true }); return; }
-      if (!(c.totalBs > 0)) { showToast("⚠ Las piezas no tienen precio; consúltalas por WhatsApp", { error: true }); return; }
+    /* Abre SOLO el panel de pago: cierra el carrito o el detalle de la prenda si estaban abiertos.
+       Sin argumentos paga el carrito; con una línea {id, size, variant, qty} paga esa prenda sola. */
+    function openPay(singleLine) {
+      pay.single = singleLine || null;
+      const c = payOrder();
+      const fail = (msg) => { pay.single = null; showToast(msg, { error: true }); };
+      if (!c.ready || c.pieces === 0) { fail("⚠ No hay piezas disponibles para pagar"); return; }
+      if (!c.rate) { fail("⚠ La tasa BCV no está disponible ahora; inténtalo en un momento"); return; }
+      if (!(c.totalBs > 0)) { fail("⚠ Las piezas no tienen precio; consúltalas por WhatsApp"); return; }
       const m = $("payModal");
-      if (!m) return;
-      payOpener = document.activeElement;
+      if (!m) { pay.single = null; return; }
+      closeModal();
+      closeWholesale();
+      closeCart();
+      payOpener = $("cartFab");
       renderPay();
       const sc = m.querySelector(".modal-scroll");
       if (sc) sc.scrollTop = 0;
@@ -6406,6 +6451,7 @@
 
     function closePay() {
       closePayWait(true);
+      pay.single = null;
       const m = $("payModal");
       if (!m) return;
       const wasOpen = m.classList.contains("open");
@@ -6473,83 +6519,143 @@
       return lines.join("\n");
     }
 
-    /* ---- pantalla de espera ---- */
+    /* ---- Agradecimiento: confeti explosivo → desvanecimiento de PAY_FADE_SECONDS → envío a WhatsApp ---- */
+    const prefersReducedMotion = () => Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const CONFETTI_COLORS = ["#facc15", "#e11d2e", "#ffffff", "#f97316", "#fde68a", "#ff4d5e"];
+
+    function stopConfetti() {
+      if (pay.raf) { cancelAnimationFrame(pay.raf); pay.raf = 0; }
+      const cv = $("payConfetti");
+      try { const ctx = cv && cv.getContext && cv.getContext("2d"); if (ctx) ctx.clearRect(0, 0, cv.width, cv.height); } catch (e) {}
+    }
+
+    function launchConfetti() {
+      const cv = $("payConfetti");
+      let ctx = null;
+      try { ctx = cv && cv.getContext && cv.getContext("2d"); } catch (e) { ctx = null; }
+      if (!ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = cv.clientWidth || window.innerWidth, H = cv.clientHeight || window.innerHeight;
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const parts = [];
+      const power = Math.max(12, Math.min(W, H) * 0.035);
+      const burst = (x, y, n, pw) => {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, v = (0.35 + Math.random() * 0.65) * pw;
+          parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - pw * 0.25, w: 6 + Math.random() * 8, h: 4 + Math.random() * 6,
+            rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4, color: CONFETTI_COLORS[(Math.random() * CONFETTI_COLORS.length) | 0], round: Math.random() < 0.25 });
+        }
+      };
+      burst(W / 2, H * 0.42, 140, power);
+      const t1 = setTimeout(() => { burst(W * 0.2, H * 0.5, 70, power * 0.9); burst(W * 0.8, H * 0.5, 70, power * 0.9); }, 220);
+      const t2 = setTimeout(() => burst(W / 2, H * 0.35, 90, power * 0.8), 520);
+      let last = performance.now();
+      const step = (t) => {
+        const dt = Math.min(2, (t - last) / 16.67) || 1;
+        last = t;
+        ctx.clearRect(0, 0, W, H);
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const q = parts[i];
+          q.vx *= Math.pow(0.985, dt);
+          q.vy = q.vy * Math.pow(0.985, dt) + 0.32 * dt;
+          q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+          if (q.y > H + 30) { parts.splice(i, 1); continue; }
+          ctx.save();
+          ctx.translate(q.x, q.y);
+          ctx.rotate(q.rot);
+          ctx.fillStyle = q.color;
+          if (q.round) { ctx.beginPath(); ctx.arc(0, 0, q.h * 0.6, 0, 6.2832); ctx.fill(); } else ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h);
+          ctx.restore();
+        }
+        pay.raf = requestAnimationFrame(step);
+      };
+      pay.raf = requestAnimationFrame(step);
+      pay.confettiTimers = [t1, t2];
+    }
+
     function setPayPhase(phase, countText) {
       pay.phase = phase;
-      const wait = $("payWait"), cancel = $("payWaitCancel"), now = $("payWaitNow");
-      if (!wait) return;
+      const el = $("payThanks");
+      if (!el) return;
       const open = phase !== "idle";
-      wait.classList.toggle("open", open);
-      wait.setAttribute("aria-hidden", open ? "false" : "true");
-      if (phase === "waiting") { if (cancel) cancel.textContent = "Cancelar"; if (now) now.textContent = "Enviar ya"; }
-      else if (phase === "ready") { if (cancel) cancel.textContent = "Volver"; if (now) now.textContent = "Enviar a WhatsApp"; }
-      else if (phase === "sent") { if (cancel) cancel.textContent = "Volver"; if (now) now.textContent = "Abrir WhatsApp"; }
-      if (countText !== undefined) setText("payWaitCount", countText);
+      el.classList.toggle("open", open);
+      el.classList.toggle("is-ready", phase === "ready");
+      el.setAttribute("aria-hidden", open ? "false" : "true");
+      if (phase === "ready") { el.classList.remove("fading"); el.style.transitionDuration = "0.25s"; }
+      if (countText !== undefined) setText("payThanksCount", countText);
       syncBodyLock();
     }
 
-    function stopPayTimer() { if (pay.timer) { clearInterval(pay.timer); pay.timer = null; } }
+    function clearThanksTimers() {
+      clearTimeout(pay.holdTimer); clearTimeout(pay.fadeTimer);
+      pay.holdTimer = pay.fadeTimer = null;
+      (pay.confettiTimers || []).forEach(clearTimeout);
+      pay.confettiTimers = [];
+      stopConfetti();
+    }
 
+    /* Cancela y oculta el agradecimiento sin enviar nada */
     function closePayWait(silent) {
-      stopPayTimer();
+      clearThanksTimers();
       if (pay.phase === "idle") return;
+      const el = $("payThanks");
+      if (el) { el.classList.remove("fading"); el.style.transitionDuration = ""; }
       setPayPhase("idle");
       if (!silent) { const b = $("paySend"); if (b && isPayOpen()) b.focus({ preventScroll: true }); }
     }
 
-    function tickPayWait() {
-      if (pay.phase !== "waiting") return;
-      const left = pay.deadline - Date.now();
-      const pct = pay.total > 0 ? Math.min(100, Math.max(0, 100 - (left / pay.total) * 100)) : 100;
-      const bar = $("payWaitBar");
-      if (bar) bar.style.width = `${pct}%`;
-      setText("payWaitCount", `Enviando en ${Math.ceil(Math.max(0, left) / 1000)} s`);
-      if (left <= 0) dispatchPay(false);
-    }
-
-    function startPayWait() {
+    function startPayThanks() {
       if (pay.phase !== "idle") return;
       if (!pay.file) { showToast("⚠ Primero sube el capture del pago móvil", { error: true }); return; }
-      const c = computeCart();
+      const c = payOrder();
       if (!c.ready || c.pieces === 0 || !c.rate || !(c.totalBs > 0)) { showToast("⚠ No se pudo calcular el monto del pedido", { error: true }); return; }
       pay.message = buildPayMessage(c);
       pay.canShare = canShareFiles(pay.shareFile);
-      const secs = Number(APP_CONFIG.PAY_WAIT_SECONDS);
-      pay.total = (Number.isFinite(secs) && secs >= 0 ? secs : 30) * 1000;
-      pay.deadline = Date.now() + pay.total;
-      const bar = $("payWaitBar");
-      if (bar) bar.style.width = "0%";
-      setText("payWaitNote", pay.canShare ? "" : "Cuando se abra WhatsApp, adjunta el capture que subiste.");
-      setPayPhase("waiting", "");
-      log.info("pago", "Pantalla de espera iniciada", { segundos: pay.total / 1000, compartirArchivo: pay.canShare });
-      tickPayWait();
-      if (pay.phase === "waiting") pay.timer = setInterval(tickPayWait, 250);
-      const cancel = $("payWaitCancel");
-      if (cancel) setTimeout(() => cancel.focus({ preventScroll: true }), 60);
+      const reduce = prefersReducedMotion();
+      const fadeCfg = Number(APP_CONFIG.PAY_FADE_SECONDS), holdCfg = Number(APP_CONFIG.PAY_HOLD_SECONDS);
+      const fade = reduce ? 0 : (Number.isFinite(fadeCfg) && fadeCfg >= 0 ? fadeCfg : 4);
+      const hold = reduce ? 2 : (Number.isFinite(holdCfg) && holdCfg >= 0 ? holdCfg : 0.8);
+      const el = $("payThanks");
+      if (!el) return;
+      el.classList.remove("fading");
+      el.style.transitionDuration = "";
+      setText("payThanksNote", pay.canShare ? "" : "Cuando se abra WhatsApp, adjunta el capture que subiste.");
+      setPayPhase("thanks", "");
+      if (!reduce) launchConfetti();
+      log.info("pago", "Agradecimiento iniciado", { retenerSeg: hold, desvanecerSeg: fade, compartirArchivo: pay.canShare });
+      pay.holdTimer = setTimeout(() => {
+        el.style.transitionDuration = `${fade}s`;
+        el.classList.add("fading");
+        pay.fadeTimer = setTimeout(() => dispatchPay(false), fade * 1000 + 40);
+      }, hold * 1000);
     }
 
-    /* Envía el pedido. Los navegadores solo dejan compartir archivos tras un toque del usuario:
-       si la espera termina sola y el navegador lo rechaza, queda el botón "Enviar a WhatsApp". */
+    /* Envía el pedido (imagen + texto con Web Share si el dispositivo lo permite; si no, wa.me). Los navegadores
+       solo permiten compartir archivos tras un toque: si el desvanecimiento termina solo y lo rechazan, aparece
+       el botón "Enviar a WhatsApp". Tocar la pantalla mientras se anima también envía de inmediato. */
     async function dispatchPay(gesture) {
-      stopPayTimer();
-      const bar = $("payWaitBar");
-      if (bar) bar.style.width = "100%";
+      clearThanksTimers();
       const msg = pay.message;
+      const showReady = (text) => setPayPhase("ready", text);
       if (pay.canShare && pay.shareFile) {
         try {
           await navigator.share({ files: [pay.shareFile], text: msg });
           log.info("pago", "Pedido compartido con el capture");
-          setPayPhase("sent", "Listo ✓ Ya puedes volver al catálogo.");
+          closePayWait(true);
+          showToast("✓ Listo, tu pedido fue compartido");
           return;
         } catch (err) {
-          if (err && err.name === "AbortError") { setPayPhase("ready", "Envío cancelado. Toca para intentarlo de nuevo."); return; }
+          if (err && err.name === "AbortError") { showReady("Envío cancelado. Toca para intentarlo de nuevo."); return; }
           log.warn("pago", "Web Share no se pudo usar", errMsg(err));
-          if (!gesture) { setPayPhase("ready", "Toca el botón para enviar el capture por WhatsApp."); return; }
+          if (!gesture) { showReady("Toca el botón para enviar el capture por WhatsApp."); return; }
         }
       }
       const url = buildWhatsAppUrl(msg);
       log.info("pago", "Abriendo WhatsApp con el mensaje", { conCapture: false });
-      setPayPhase("sent", "Listo. Si WhatsApp no se abrió, toca «Abrir WhatsApp».");
+      closePayWait(true);
+      showToast("✓ Abriendo WhatsApp…");
       if (gesture) openExternal(url); else goToUrl(url);
     }
 
@@ -6779,25 +6885,6 @@
       return usd !== null && bcv.rate ? `${item.price} (${formatBs(usd * bcv.rate)})` : (item.price || "");
     }
 
-    function buildWhatsAppOrderLink(item, selectedSize, opt) {
-      const o = opt || getOption(item, "");
-      const lines = [
-        `${waGreeting()} Vi esta pieza en el catálogo de Good Style y me interesa:`,
-        "",
-        `*${item.name}* (${item.brand} · ${o.ref})`
-      ];
-      if (hasVariants(item)) lines.push(`Color: ${optionName(o)}`);
-      lines.push(
-        `Talla: ${selectedSize}`,
-        `Precio: ${priceWithBs(item) || "por confirmar"}`,
-        "",
-        "¿La tienen disponible? Quedo pendiente para coordinar el pago y la entrega. ¡Gracias!"
-      );
-      const img = getShareImageUrl(item, o);
-      if (img) lines.push(`Foto: ${img}`);
-      return buildWhatsAppUrl(lines.join("\n"));
-    }
-
     function buildReserveLink(item) {
       const lines = [
         `${waGreeting()} Quiero reservar esta prenda que vi en "Pronto en tienda":`,
@@ -7011,8 +7098,6 @@
       const item = modalGalleryState.product, body = $("modalBody");
       if (!item || !body) return;
       body.querySelectorAll("[data-pick-size]").forEach((b) => b.classList.toggle("selected", b.dataset.pickSize === modalGalleryState.selectedSize));
-      const wa = body.querySelector("a.btn-whatsapp");
-      if (wa) wa.href = buildWhatsAppOrderLink(item, modalGalleryState.selectedSize, getOption(item, modalGalleryState.variantKey));
     }
 
     function renderModalContent() {
@@ -7051,7 +7136,6 @@
           </div>`
         : "";
 
-      const waHref = buildWhatsAppOrderLink(item, selectedSize, opt);
       const colorOpts = hasVariants(item) ? itemOptions(item).filter((o) => o.key === opt.key || !optionSoldOut(item, o)) : [];
       const colorsHTML = colorOpts.length > 1
         ? `<div style="margin-bottom: 1.15rem;">
@@ -7112,9 +7196,7 @@
 
             ${isSoldOut
               ? `<button type="button" class="btn-whatsapp" disabled>Pieza Agotada</button>`
-              : `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener" class="btn-whatsapp">
-                   <span>Consultar / Pedir por WhatsApp ↗</span>
-                 </a>`
+              : `<button type="button" class="btn-primary btn-pay-single" data-pay-single>Pagar aquí</button>`
             }
 
             <p style="font-size: 0.84rem; color: var(--muted); font-weight: 600; border-top: 1px dashed var(--border-soft); padding-top: 0.8rem; margin-top: 0.9rem;">
@@ -8041,6 +8123,11 @@
         if (varBtn) { setModalVariant(varBtn.dataset.pickVariant); return; }
         if (t.closest("#galPrevBtn")) { stepGallery(-1); return; }
         if (t.closest("#galNextBtn")) { stepGallery(1); return; }
+        if (t.closest("[data-pay-single]")) {
+          const cur = modalGalleryState.product;
+          if (cur) openPay({ id: cur.id, size: modalGalleryState.selectedSize, variant: modalGalleryState.variantKey || "", qty: 1, name: cur.name, brand: cur.brand });
+          return;
+        }
         if (t.closest("[data-add-cart]")) {
           const cur = modalGalleryState.product;
           if (cur) addToCart(cur.id, modalGalleryState.selectedSize, modalGalleryState.variantKey);
@@ -8287,9 +8374,10 @@
       });
       on("payFile", "change", (e) => { const f = e.target.files && e.target.files[0]; if (f) setPayFile(f); });
       on("payRemove", "click", () => clearPayFile());
-      on("paySend", "click", startPayWait);
-      on("payWaitCancel", "click", () => closePayWait());
-      on("payWaitNow", "click", () => dispatchPay(true));
+      on("paySend", "click", startPayThanks);
+      on("payThanksBack", "click", () => closePayWait());
+      on("payThanksNow", "click", () => dispatchPay(true));
+      on("payThanks", "click", (e) => { if (pay.phase === "thanks" && !e.target.closest(".pay-thanks-actions")) dispatchPay(true); });
       const drop = $("payDrop");
       if (drop) {
         ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("drag"); }));
