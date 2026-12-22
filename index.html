@@ -3486,6 +3486,13 @@
         grid-template-columns: 1fr;
       }
     }
+    /* Código de compra y cierre de órdenes */
+    .pay-code { font-family: 'Archivo Black', sans-serif; font-size: 1.3rem; border: 3px dashed currentColor; padding: .5rem 1rem; display: inline-block; user-select: all; }
+    .pay-code:empty { display: none; }
+    .close-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; border: 2px solid currentColor; padding: .6rem; margin-bottom: .5rem; }
+    .close-row strong { flex: 1 1 180px; }
+    .close-row select, #closeCode { border: 2px solid currentColor; padding: .45rem; font: inherit; max-width: 100%; }
+    #closeCode { text-transform: uppercase; flex: 1 1 160px; }
   </style>
 </head>
 <body>
@@ -3791,6 +3798,7 @@
     <div class="pay-thanks-inner">
       <h2 class="pay-thanks-title" id="payThanksTitle">Gracias por preferirnos🤟🏼</h2>
       <p class="pay-thanks-note" id="payThanksNote"></p>
+      <p class="pay-code" id="payThanksCode"></p>
       <p class="pay-thanks-count" id="payThanksCount" aria-live="polite"></p>
       <div class="pay-thanks-actions">
         <button type="button" class="pay-wait-btn" id="payThanksBack">Volver</button>
@@ -3924,6 +3932,7 @@
       <div class="admin-tabs">
         <button type="button" class="tab-btn active" data-admin-tab="stock">Drops</button>
         <button type="button" class="tab-btn" data-admin-tab="settings">Contacto</button>
+        <button type="button" class="tab-btn" data-admin-tab="close">Cerrar compra</button>
       </div>
 
       <!-- TAB 1: GESTIÓN DE DROPS + COMPRESOR WEBP -->
@@ -4074,6 +4083,17 @@
       </div>
 
       <!-- TAB 2: CONFIGURACIÓN DE TIENDA, WHATSAPP Y FRASES -->
+      <div id="adminTabClose" style="display: none;">
+        <div class="admin-box" style="max-width: 780px;">
+          <h3>Cerrar compra</h3>
+          <form id="closeForm" style="display: flex; gap: .5rem; flex-wrap: wrap;">
+            <input type="text" id="closeCode" placeholder="GOD-XXXXXX" maxlength="10" autocomplete="off" aria-label="Código de compra" required />
+            <button type="submit" class="btn-mini" id="closeVerifyBtn">Verificar compra</button>
+          </form>
+          <div id="closeResult" aria-live="polite" style="margin-top: 1rem;"></div>
+        </div>
+      </div>
+
       <div id="adminTabSettings" style="display: none;">
         <div class="admin-box" style="max-width: 780px;">
           <h3>Contacto</h3>
@@ -4218,6 +4238,7 @@
       PAY_HOLD_SECONDS: 0.8,
       PAY_FADE_SECONDS: 4,
       FIRESTORE_COLLECTION: "goodstyle_catalog",
+      ORDERS_COLLECTION: "goodstyle_orders",
       FIRESTORE_DOC_ID: "store_state_v1",       // Documento legado v1 (solo se lee para migrar)
       SETTINGS_DOC_ID: "store_settings_v2",     // Configuración general (WhatsApp, textos, redes)
       FIREBASE: {
@@ -5126,7 +5147,9 @@
       const sizes = rawSizes.map((s) => clip(s, 24)).filter(Boolean).slice(0, 30);
       const createdAt = Number(raw.createdAt);
       const arrivalAt = Number(raw.arrivalAt);
+      const soldOutUntil = raw.status === "sold_out" ? Number(raw.soldOutUntil) || 0 : 0;
       return {
+        soldOutUntil,
         id,
         status: VALID_STATUSES.includes(raw.status) ? raw.status : "published",
         name: clip(raw.name, 140) || "Prenda",
@@ -5320,6 +5343,7 @@
         sizes: p.sizes.slice(), photos: p.photos.map((ph) => ({ url: ph.url, label: ph.label })),
         createdAt: p.createdAt || Date.now(),
         arrivalAt: p.arrivalAt || 0,
+        soldOutUntil: p.soldOutUntil || 0,
         stock: p.stock == null ? null : p.stock,
         variants: toCloudVariants(p.variants),
         updatedAt: p.updatedAt || new Date().toISOString()
@@ -5524,7 +5548,7 @@
       async setStatus(id, status) {
         assertCanWrite();
         const updatedAt = new Date().toISOString();
-        const patch = status === "coming_soon" ? { status, updatedAt } : { status, updatedAt, arrivalAt: 0 };
+        const patch = status === "coming_soon" ? { status, updatedAt, soldOutUntil: 0 } : { status, updatedAt, arrivalAt: 0, soldOutUntil: 0 };
         if (app.mode === "local") {
           return commitLocal((s) => { const p = s.products.find((x) => x.id === id); if (p) Object.assign(p, patch); });
         }
@@ -5554,6 +5578,7 @@
             else if (stock !== null && stock > 0 && p.status === "sold_out" && p.stock === 0) patch.status = "published";
           }
         }
+        if (stock > 0 && p.soldOutUntil) { patch.status = "published"; patch.soldOutUntil = 0; }
         if (app.mode === "local") {
           return commitLocal((s) => { const x = s.products.find((q) => q.id === id); if (x) Object.assign(x, patch); });
         }
@@ -5875,6 +5900,7 @@
         if (authed) {
           safeRun(renderAdminStockList, "listado admin");
           safeRun(() => renderCategoryManager(true), "gestor de categorías");
+          safeRun(purgeExpiredSoldOut, "limpieza de agotados");
           safeRun(renderBcvAdmin, "tasa BCV (admin)");
           if (!ui.settingsDirty || !wasAdminVisible) { ui.settingsDirty = false; safeRun(populateSettingsForm, "configuración"); }
         }
@@ -5980,6 +6006,8 @@
       if (publicCache.ref === storeState.products && (!publicCache.next || now < publicCache.next)) return publicCache.list;
       let next = 0;
       const list = storeState.products.filter((p) => {
+        if (isExpiredSoldOut(p, now)) return false;
+        if (p.soldOutUntil > now) next = next ? Math.min(next, p.soldOutUntil) : p.soldOutUntil;
         if (p.status === "coming_soon" && p.arrivalAt > now) { next = next ? Math.min(next, p.arrivalAt) : p.arrivalAt; return false; }
         const st = effectiveStatus(p, now);
         return st === "published" || st === "sold_out";
@@ -6611,7 +6639,9 @@
       if (!pay.file) { showToast("⚠ Primero sube el capture del pago móvil", { error: true }); return; }
       const c = payOrder();
       if (!c.ready || c.pieces === 0 || !c.rate || !(c.totalBs > 0)) { showToast("⚠ No se pudo calcular el monto del pedido", { error: true }); return; }
-      pay.message = buildPayMessage(c);
+      const order = preparePayOrder(c);
+      pay.message = `${buildPayMessage(c)}\nCódigo de compra: ${order.code}`;
+      setText("payThanksCode", order.code);
       pay.canShare = canShareFiles(pay.shareFile);
       const reduce = prefersReducedMotion();
       const fadeCfg = Number(APP_CONFIG.PAY_FADE_SECONDS), holdCfg = Number(APP_CONFIG.PAY_HOLD_SECONDS);
@@ -6637,6 +6667,9 @@
        el botón "Enviar a WhatsApp". Tocar la pantalla mientras se anima también envía de inmediato. */
     async function dispatchPay(gesture) {
       clearThanksTimers();
+      const pendingOrder = pay.order;
+      // sin toque del usuario se puede esperar a que el servidor confirme la orden antes de salir
+      if (!gesture && pendingOrder) await pendingOrder.saved;
       const msg = pay.message;
       const showReady = (text) => setPayPhase("ready", text);
       if (pay.canShare && pay.shareFile) {
@@ -6644,7 +6677,7 @@
           await navigator.share({ files: [pay.shareFile], text: msg });
           log.info("pago", "Pedido compartido con el capture");
           closePayWait(true);
-          showToast("✓ Listo, tu pedido fue compartido");
+          showToast(`✓ Pedido compartido · Código ${pay.order.code}`, { sticky: false });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") { showReady("Envío cancelado. Toca para intentarlo de nuevo."); return; }
@@ -6655,7 +6688,7 @@
       const url = buildWhatsAppUrl(msg);
       log.info("pago", "Abriendo WhatsApp con el mensaje", { conCapture: false });
       closePayWait(true);
-      showToast("✓ Abriendo WhatsApp…");
+      showToast(`✓ Código ${pay.order.code} · Abriendo WhatsApp…`);
       if (gesture) openExternal(url); else goToUrl(url);
     }
 
@@ -7761,7 +7794,9 @@
         variants,
         createdAt: prev && prev.createdAt ? prev.createdAt : Date.now(),
         arrivalAt,
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        // conserva el temporizador solo si sigue agotada; al reponer piezas se cancela
+        soldOutUntil: prev && status === "sold_out" && (variants.length ? variants.every((v) => v.status === "sold_out" || v.stock === 0) && !(Number(stockRaw) > 0) : !(Number(stockRaw) > 0)) ? prev.soldOutUntil : 0
       });
     }
 
@@ -8047,6 +8082,7 @@
 
     function refreshAllViews() {
       safeRun(resolveActiveRate, "tasa BCV");
+      safeRun(purgeExpiredSoldOut, "limpieza de agotados");
       safeRun(renderBcvChip, "indicador BCV");
       safeRun(applyStoreTexts, "textos");
       safeRun(renderCategoryTabs, "pestañas de categorías");
@@ -8073,6 +8109,172 @@
       if (!getEditingId() && !ui.productFormDirty && !ui.savingProduct) {
         const idInput = $("prodId");
         if (idInput && (!idInput.value || findProduct(idInput.value))) idInput.value = nextProductId();
+      }
+    }
+
+    /* ORDENES: código de compra, cierre transaccional y limpieza de agotados */
+    const ORDER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // sin 0/O/1/I
+    const SOLD_OUT_TTL = 5 * 60 * 60 * 1000;
+    const ordersCol = () => db.collection(APP_CONFIG.ORDERS_COLLECTION);
+    const isExpiredSoldOut = (p, now) => p.status === "sold_out" && p.soldOutUntil > 0 && now >= p.soldOutUntil;
+
+    function newOrderCode() {
+      const bytes = crypto.getRandomValues(new Uint8Array(6));
+      return "GOD-" + Array.from(bytes, (b) => ORDER_ALPHABET[b % 32]).join("");
+    }
+
+    function preparePayOrder(c) {
+      const items = c.rows.filter((r) => r.state === "ok").map((r) => ({
+        productId: r.p.id, productCreatedAt: r.p.createdAt || 0, ref: r.opt.ref, name: r.p.name,
+        priceUsd: r.usd, qty: r.line.qty, variantId: r.opt.key, color: optionName(r.opt), size: r.line.size
+      }));
+      const sig = JSON.stringify(items);
+      // mismo pedido reintentado = mismo código (no duplica órdenes)
+      if (pay.order && pay.order.sig === sig && !pay.order.failed && Date.now() < pay.order.expiresAt) return pay.order;
+      const createdAt = Date.now();
+      const order = { code: newOrderCode(), sig, expiresAt: createdAt + 86400000, failed: false };
+      const data = {
+        code: order.code, status: "pending", createdAt, expiresAt: order.expiresAt,
+        totalUsd: Math.round(c.subtotal * 100) / 100, totalBs: Math.round(c.totalBs * 100) / 100,
+        capture: { name: clip(pay.file.name, 120), size: pay.file.size, type: clip(pay.file.type, 40) },
+        items
+      };
+      const write = app.mode === "cloud" && db
+        ? withTimeout(ordersCol().doc(order.code).set(data), 8000, "Registrar orden")
+        : Promise.reject(new Error("sin conexión con la nube"));
+      order.saved = write.catch((err) => {
+        order.failed = true;
+        log.error("ordenes", "No se pudo registrar la orden", errMsg(err));
+        pay.message = pay.message.replace(order.code, `${order.code} (sin confirmar, verificar a mano)`);
+        showToast("⚠ No se confirmó el registro; envía igual el mensaje por WhatsApp", { error: true });
+      });
+      pay.order = order;
+      return order;
+    }
+
+    let purgeTimer = null;
+    const purging = new Set();
+    function purgeExpiredSoldOut() {
+      const now = Date.now();
+      clearTimeout(purgeTimer);
+      const next = Math.min(...storeState.products.filter((p) => p.soldOutUntil > now).map((p) => p.soldOutUntil));
+      if (Number.isFinite(next)) purgeTimer = setTimeout(refreshAllViews, next - now + 500);
+      // solo con datos confirmados por el servidor, nunca desde caché
+      if (app.mode !== "cloud" || !db || !app.gotServerProducts) return;
+      storeState.products.filter((p) => isExpiredSoldOut(p, now) && !purging.has(p.id)).forEach((p) => {
+        purging.add(p.id); // un intento por sesión
+        const ref = col().doc(docIdFor(p.id));
+        db.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          const fresh = snap.exists ? normalizeProduct(snap.data()) : null;
+          if (fresh && isExpiredSoldOut(fresh, Date.now())) tx.delete(ref);
+        }).catch((err) => log.warn("limpieza", `No se eliminó ${p.id}`, errMsg(err)));
+      });
+    }
+
+    let openOrder = null;
+    function renderCloseOrder(o) {
+      openOrder = o;
+      const pending = o.status === "pending";
+      const expired = pending && Date.now() > o.expiresAt;
+      const fecha = (ms) => new Date(ms).toLocaleString("es-VE");
+      const opt = (value, label, sel) => `<option value="${escapeHtml(value)}"${value === sel ? " selected" : ""}>${escapeHtml(label)}</option>`;
+      const rows = (o.items || []).map((it, i) => {
+        const p = findProduct(it.productId);
+        const colors = p ? itemOptions(p).map((x) => opt(x.key, `${optionName(x)}${x.stock == null ? "" : ` (${x.stock})`}`, it.variantId)).join("") : "";
+        const gone = p && it.variantId && !p.variants.some((v) => v.id === it.variantId);
+        const sizes = p ? Array.from(new Set(p.sizes.concat(it.size))) : [it.size];
+        return `<div class="close-row" data-close-row="${i}">
+          <strong>${escapeHtml(it.name)} · ${escapeHtml(it.ref)} × ${Number(it.qty)}${p || !pending ? "" : " (ya no está en el catálogo)"}</strong>
+          <select data-close-color aria-label="Color" ${pending && p ? "" : "disabled"}>${gone && pending ? opt("?", "Elige color", "?") : ""}${p && pending ? colors : opt(it.variantId, it.color, it.variantId)}</select>
+          <select data-close-size aria-label="Talla" ${pending && p ? "" : "disabled"}>${sizes.map((z) => opt(z, z, it.size)).join("")}</select>
+        </div>`;
+      }).join("");
+      $("closeResult").innerHTML = `
+        <p><strong>${escapeHtml(o.code)}</strong> · ${pending ? (expired ? "PENDIENTE (vencida)" : "PENDIENTE") : "CERRADA"}<br>
+        Creada: ${escapeHtml(fecha(o.createdAt))}${o.closedAt ? `<br>Cerrada: ${escapeHtml(fecha(o.closedAt))}` : ""}<br>
+        USD ${escapeHtml(formatNumberEs(o.totalUsd, 2))} · Bs ${escapeHtml(formatNumberEs(o.totalBs, 2))}</p>
+        ${rows}
+        <button type="button" class="btn-primary" id="closeOrderBtn" ${pending ? "" : "disabled"}>Cerrar compra</button>`;
+    }
+
+    async function handleVerifyOrder(e) {
+      e.preventDefault();
+      const box = $("closeResult"), btn = $("closeVerifyBtn");
+      let code = String($("closeCode").value || "").trim().toUpperCase();
+      if (code && !code.startsWith("GOD-")) code = "GOD-" + code;
+      openOrder = null;
+      if (!/^GOD-[2-9A-HJ-NP-Z]{6}$/.test(code)) { box.textContent = "Código inválido. Formato: GOD-XXXXXX"; return; }
+      if (app.mode !== "cloud" || !db) { box.textContent = "Sin conexión con Firestore."; return; }
+      setButtonBusy(btn, true);
+      box.textContent = "Buscando…";
+      try {
+        const snap = await withTimeout(ordersCol().doc(code).get({ source: "server" }), LIMITS.READ_TIMEOUT, `Orden ${code}`);
+        if (snap.exists) renderCloseOrder(snap.data()); else box.textContent = `No existe la orden ${code}.`;
+      } catch (err) {
+        box.textContent = `No se pudo verificar: ${errMsg(err)}`;
+      } finally { setButtonBusy(btn, false); }
+    }
+
+    async function handleCloseOrder(btn) {
+      if (!openOrder || btn.disabled) return;
+      const items = openOrder.items.map((it, i) => {
+        const row = document.querySelector(`[data-close-row="${i}"]`);
+        return { ...it, variantId: row.querySelector("[data-close-color]").value, size: row.querySelector("[data-close-size]").value };
+      });
+      const code = openOrder.code;
+      if (!confirm(`${Date.now() > openOrder.expiresAt ? "ORDEN VENCIDA. " : ""}¿Cerrar ${code} y descontar inventario?`)) return;
+      setButtonBusy(btn, true);
+      try {
+        assertCanWrite();
+        const orderRef = ordersCol().doc(code);
+        const result = await db.runTransaction(async (tx) => {
+          const orderSnap = await tx.get(orderRef);
+          if (!orderSnap.exists) throw new Error("la orden no existe");
+          if (orderSnap.data().status !== "pending") throw new Error("esta orden ya fue cerrada");
+          const products = new Map();
+          for (const id of new Set(items.map((it) => it.productId))) { // todas las lecturas antes de escribir
+            const ref = col().doc(docIdFor(id));
+            const snap = await tx.get(ref);
+            const p = snap.exists ? normalizeProduct(snap.data()) : null;
+            if (!p) throw new Error(`el drop ${id} ya no existe`);
+            products.set(id, { ref, p, touched: false });
+          }
+          const untracked = [];
+          const finalItems = items.map((it) => {
+            const entry = products.get(it.productId), p = entry.p;
+            if (it.productCreatedAt && p.createdAt !== it.productCreatedAt) throw new Error(`el código ${p.id} ahora es otra prenda`);
+            const v = it.variantId ? p.variants.find((x) => x.id === it.variantId) : null;
+            if (it.variantId && !v) throw new Error(`elige un color válido para ${it.name}`);
+            const opt = getOption(p, it.variantId);
+            if (optionSoldOut(p, opt)) throw new Error(`${it.name} (${optionName(opt)}) está agotada`);
+            const target = v && v.stock != null ? v : p; // fallback a stock general
+            if (target.stock == null) untracked.push(it.name);
+            else {
+              if (target.stock < it.qty) throw new Error(`solo quedan ${target.stock} de ${it.name}`);
+              target.stock -= it.qty;
+              if (v && target.stock === 0) v.status = "sold_out";
+              entry.touched = true;
+            }
+            return { ...it, color: optionName(opt), ref: opt.ref };
+          });
+          products.forEach(({ ref, p, touched }) => {
+            if (!touched) return;
+            const patch = { stock: p.stock, variants: toCloudVariants(p.variants), updatedAt: new Date().toISOString() };
+            const empty = [getOption(p, "")].concat(p.variants.map((v) => getOption(p, v.id))).every((o) => o.manualSold || o.stock === 0);
+            if (empty) Object.assign(patch, { status: "sold_out", soldOutUntil: Date.now() + SOLD_OUT_TTL });
+            tx.update(ref, patch);
+          });
+          const done = { status: "closed", closedAt: Date.now(), items: finalItems };
+          tx.update(orderRef, done);
+          return { order: { ...orderSnap.data(), ...done }, untracked };
+        });
+        renderCloseOrder(result.order);
+        showToast(result.untracked.length ? `✓ ${code} cerrada. Sin conteo de piezas: ${result.untracked.join(", ")}` : `✓ ${code} cerrada e inventario actualizado`);
+      } catch (err) {
+        log.error("ordenes", `No se cerró ${code}`, errMsg(err));
+        showToast(`⚠ No se cerró: ${errMsg(err)}`, { error: true });
+        setButtonBusy(btn, false);
       }
     }
 
@@ -8231,6 +8433,7 @@
         const target = btn.dataset.adminTab;
         if ($("adminTabStock")) $("adminTabStock").style.display = target === "stock" ? "grid" : "none";
         if ($("adminTabSettings")) $("adminTabSettings").style.display = target === "settings" ? "block" : "none";
+        if ($("adminTabClose")) $("adminTabClose").style.display = target === "close" ? "block" : "none";
       }));
 
       // Constructor de fotos (delegación)
@@ -8376,6 +8579,8 @@
       on("payRemove", "click", () => clearPayFile());
       on("paySend", "click", startPayThanks);
       on("payThanksBack", "click", () => closePayWait());
+      on("closeForm", "submit", handleVerifyOrder);
+      on("closeResult", "click", (e) => { if (e.target.closest("#closeOrderBtn")) handleCloseOrder(e.target.closest("#closeOrderBtn")); });
       on("payThanksNow", "click", () => dispatchPay(true));
       on("payThanks", "click", (e) => { if (pay.phase === "thanks" && !e.target.closest(".pay-thanks-actions")) dispatchPay(true); });
       const drop = $("payDrop");
